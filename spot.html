@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1420" media="(prefers-color-scheme: dark)">
+<title>Zephyr · Spot forecast</title>
+<meta name="application-name" content="Zephyr">
+<meta name="apple-mobile-web-app-title" content="Zephyr">
+<meta name="description" content="Zephyr: live wind, gusts and temperature on a map, with a 12-hour forecast. Weather data from Open-Meteo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="spot.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="index.html" aria-label="Back to map">← Map</a>
+  <h1>Zephyr</h1>
+  <form id="search" class="search" role="search" autocomplete="off">
+    <label for="q" class="sr">Search for a city</label>
+    <input id="q" type="search" placeholder="Search a city" enterkeyhint="search" aria-controls="results" aria-expanded="false">
+    <ul id="results" class="results" role="listbox" hidden></ul>
+  </form>
+  <button id="locate" class="btn" type="button" aria-label="Use my location">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+    <span>My location</span>
+  </button>
+</header>
+
+<main>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section class="now" aria-labelledby="place">
+    <div class="dial">
+      <svg id="compass" viewBox="0 0 220 220" role="img" aria-label="Wind direction compass">
+        <circle cx="110" cy="110" r="104" class="face"/>
+        <g id="ticks"></g>
+        <text x="110" y="30" class="card">N</text>
+        <text x="194" y="115" class="card">E</text>
+        <text x="110" y="200" class="card">S</text>
+        <text x="26" y="115" class="card">W</text>
+        <g id="arrow" class="arrow">
+          <path d="M110 34 L124 62 L114 58 L114 150 L106 150 L106 58 L96 62 Z" class="shaft"/>
+          <path d="M101 188 L106 160 L114 160 L119 188 L110 182 Z" class="tail"/>
+        </g>
+        <circle cx="110" cy="110" r="44" class="hub"/>
+        <text id="dialSpeed" x="110" y="112" class="big">–</text>
+        <text id="dialUnit" x="110" y="134" class="unit">mph</text>
+      </svg>
+    </div>
+
+    <div class="facts">
+      <h2 id="place">Loading…</h2>
+      <p id="updated" class="muted"></p>
+      <p id="beaufort" class="beaufort"></p>
+      <dl class="stats">
+        <div><dt>Wind</dt><dd><b id="sWind">–</b> <span class="u" data-u="speed">mph</span></dd></div>
+        <div><dt>Gusts</dt><dd><b id="sGust">–</b> <span class="u" data-u="speed">mph</span></dd></div>
+        <div><dt>From</dt><dd><b id="sDir">–</b> <span id="sDeg" class="u"></span></dd></div>
+        <div><dt>Temperature</dt><dd><b id="sTemp">–</b> <span class="u" data-u="temp">°F</span></dd></div>
+        <div><dt>Feels like</dt><dd><b id="sFeel">–</b> <span class="u" data-u="temp">°F</span></dd></div>
+        <div><dt>Humidity</dt><dd><b id="sHum">–</b> <span class="u">%</span></dd></div>
+      </dl>
+      <div class="units" role="group" aria-label="Units">
+        <div class="seg" id="speedUnits">
+          <button type="button" data-v="mph">mph</button>
+          <button type="button" data-v="kmh">km/h</button>
+          <button type="button" data-v="kn">knots</button>
+          <button type="button" data-v="ms">m/s</button>
+        </div>
+        <div class="seg" id="tempUnits">
+          <button type="button" data-v="f">°F</button>
+          <button type="button" data-v="c">°C</button>
+        </div>
+        <p class="unote"><span id="unitNote"></span> <button type="button" id="autoUnits" class="linkbtn" hidden>Use automatic units</button></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="hourly" aria-labelledby="hourTitle">
+    <h2 id="hourTitle">Next 24 hours</h2>
+    <p id="hourSummary" class="muted"></p>
+    <div class="fig"><canvas id="chart" aria-label="Hourly wind speed and gusts chart" role="img"></canvas></div>
+    <p class="legend"><span class="li"><span class="key speed"></span>Wind speed, arrows show where it blows</span><span class="li"><span class="key gust"></span>Gusts</span></p>
+  </section>
+</main>
+
+<footer class="foot">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>, free under CC BY 4.0.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="units.js"></script>
+<script src="data.js"></script>
+<script src="spot.js"></script>
+</body>
+</html>

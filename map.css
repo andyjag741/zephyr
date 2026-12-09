@@ -1,0 +1,171 @@
+/* VOICE everyday tool, calm; the weather is the loud part
+   IDEA a forecaster's live wind chart with a sighting crosshair: aim at a spot, read the number
+   PICTURE the full-screen map with wind particles, a crosshair and its live readout at the centre
+   COLOUR quiet OpenFreeMap base, sky blue controls, a cool-to-hot speed ramp for the weather
+   TYPE Barlow Semi Condensed for figures and titles + Barlow for text
+   LAYOUT map fills the screen; search, locate and layer chips on top; crosshair at the centre of the clear area;
+          at the bottom two floating pieces: a thin legend pill (the layer's option switch at its left), and under it the play panel */
+
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1b2a);
+  --glass:light-dark(rgb(255 255 255 / .94),rgb(15 27 42 / .92));
+  --panel:light-dark(#eef5fc,#172a3f);
+  --ink:light-dark(#0c1a2b,#e8f0f8);
+  --muted:light-dark(#4a5a6c,#9fb2c6);
+  --line:light-dark(#d4e1ee,#2a405a);
+  --sky:light-dark(#1565c0,#5aa9ff);
+  --on-sky:light-dark(#ffffff,#04121f);
+  --gust:light-dark(#d4500a,#ff8a3d);
+  --shadow:0 4px 18px rgb(0 0 0 / .18);
+  --dock-h:120px;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+h2,b,.when{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.muted{color:var(--muted);margin:0}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+
+#map{position:fixed;inset:0;background:light-dark(#e8eef3,#0b1520)}
+.maplibregl-ctrl-bottom-right{bottom:var(--dock-h)}
+.maplibregl-ctrl-attrib{background:var(--glass)!important;color:var(--muted);font-size:11px}
+.maplibregl-ctrl-attrib-inner{color:var(--muted)}
+.maplibregl-ctrl-attrib a{color:var(--sky)}
+.maplibregl-ctrl-group{background:var(--glass);border:1px solid var(--line);box-shadow:var(--shadow)!important}
+.maplibregl-ctrl-group button+button{border-top-color:var(--line)}
+@media (prefers-color-scheme:dark){.maplibregl-ctrl-group .maplibregl-ctrl-icon,.maplibregl-ctrl-attrib-button{filter:invert(1)}}
+
+/* top: search, locate, layer chips */
+.top{position:fixed;z-index:1100;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));pointer-events:none}
+.top *{pointer-events:auto}
+.bar{display:flex;gap:10px}
+.search{position:relative;flex:0 1 400px}
+.glass{position:absolute;z-index:1;left:14px;top:14px;color:var(--muted);pointer-events:none}
+input[type=search]{width:100%;height:46px;padding:0 14px 0 40px;font:inherit;font-size:16px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:23px;box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.results{position:absolute;left:0;right:0;top:52px;margin:0;padding:4px;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.results button{display:block;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);background:none;border:0;border-radius:10px;cursor:pointer}
+.results button:hover,.results button:focus-visible,.results button.on{background:var(--panel);outline:none}
+.results small{display:block;color:var(--muted);font-size:13px}
+.results li.empty{padding:10px 12px;color:var(--muted)}
+.round{flex:none;display:grid;place-items:center;width:46px;height:46px;color:var(--sky);background:var(--glass);border:1px solid var(--line);border-radius:50%;box-shadow:var(--shadow);cursor:pointer}
+.round[disabled]{opacity:.6;cursor:progress}
+.chips{display:flex;gap:8px;margin-top:10px;width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.chips button{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px 0 11px;font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:19px;box-shadow:var(--shadow);cursor:pointer;white-space:nowrap}
+.chips button[aria-pressed=true]{color:var(--on-sky);background:var(--sky);border-color:var(--sky)}
+.chips button[aria-disabled=true]{color:var(--muted);cursor:default}
+.chips small{margin-left:2px;padding:1px 6px;font-size:11px;font-weight:600;color:var(--muted);background:var(--panel);border-radius:8px}
+
+.status{position:fixed;z-index:1150;top:calc(var(--top-h,120px) + 8px);left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);margin:0;padding:8px 14px;font-size:14px;background:var(--glass);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.status.err{color:light-dark(#9b1c0c,#ffb3a3)}
+.status button{margin-left:8px;font:inherit;font-weight:600;color:var(--sky);background:none;border:0;cursor:pointer;padding:4px}
+
+/* crosshair: its top-left sits on the map centre, children are offset around it */
+.cross{position:fixed;z-index:900;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform}
+.sight{position:absolute;left:-10px;top:-10px;opacity:.7}
+.sight .halo{fill:none;stroke:light-dark(rgb(255 255 255 / .45),rgb(8 17 28 / .45));stroke-width:2.5}
+.sight .ring{fill:none;stroke:light-dark(#0c1a2b,#ffffff);stroke-width:1.1}
+.sight .dot{fill:light-dark(#0c1a2b,#ffffff)}
+.readout{position:absolute;bottom:18px;left:0;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:44px;padding:0 10px 0 12px;font:inherit;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);white-space:nowrap;cursor:pointer;pointer-events:auto}
+.readout b{font-size:24px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.ro-arrow{fill:var(--sky);transition:transform .3s ease-out}
+.ro-arrow[hidden]{display:none}
+.ro-label,.ro-unit{font-size:14px;color:var(--muted)}
+.ro-label:empty{display:none}
+.ro-dir{font-size:15px;font-weight:600}
+.ro-dir:empty{display:none}
+.ro-more{color:var(--muted)}
+.gusts .readout b{color:var(--gust)}
+
+
+/* bottom: legend pill floating above the play panel */
+.bottom{position:fixed;z-index:1000;left:50%;transform:translateX(-50%);bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));width:min(640px,calc(100% - 24px));display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.bottom>*{pointer-events:auto}
+.legend{display:flex;align-items:center;gap:10px;width:min(440px,100%);padding:5px 14px 5px 5px;background:var(--glass);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.lg-key{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding-top:2px}
+.lg-scale{flex:1;min-width:0}
+/* the layer's option sits at the pill's left: Speed / Gusts on Wind, Show wind on Temp */
+.lg-opts{flex:none;display:flex}
+.lg-opts:not(:has(> :not([hidden]))){display:none}
+.legend:not(:has(.lg-opts > :not([hidden]))){padding-left:14px}
+.lg-bar{display:block;height:6px;border-radius:3px}
+.lg-labels{position:relative;display:block;height:15px;margin-top:2px}
+.lg-labels b{position:absolute;top:0;transform:translateX(-50%);font-size:11.5px;font-weight:500;line-height:1.3;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lg-labels b:first-child{transform:none}
+.lg-labels b:last-child{transform:translateX(-100%)}
+.lg-unit{flex:none;align-self:flex-end;margin-bottom:1px;font-size:12px;font-weight:700;color:var(--ink)}
+.dock{width:100%;padding:8px 14px 6px;background:var(--glass);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+/* "Speed / Gusts" switch, only on the Wind layer */
+.wg{display:inline-flex;padding:2px;background:var(--panel);border-radius:16px}
+.wg[hidden]{display:none}
+.wg button{height:28px;padding:0 10px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);background:none;border:0;border-radius:14px;cursor:pointer}
+.wg button[aria-pressed=true]{color:var(--on-sky);background:var(--sky)}
+.wg button:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+/* "Show wind" switch, only on the Temp layer */
+.tw{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px 0 7px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap;background:var(--panel);border:0;border-radius:16px;cursor:pointer}
+.tw[hidden]{display:none}
+.tw-track{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:var(--line);transition:background .15s}
+.tw-track::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0 / .3);transition:transform .15s}
+.tw[aria-checked=true] .tw-track{background:var(--sky)}
+.tw[aria-checked=true] .tw-track::after{transform:translateX(12px)}
+.tw:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.tw-track,.tw-track::after{transition:none}}
+.player{display:flex;align-items:center;gap:12px}
+.play{flex:none;display:grid;place-items:center;width:48px;height:48px;color:var(--on-sky);background:var(--sky);border:0;border-radius:50%;cursor:pointer;box-shadow:0 2px 8px rgb(0 0 0 / .2)}
+.play svg{fill:currentColor}
+.play .i-pause,.play[aria-pressed=true] .i-play{display:none}
+.play[aria-pressed=true] .i-pause{display:block}
+.play[disabled]{opacity:.5;cursor:progress}
+.track{flex:1;position:relative;padding-bottom:18px}
+input[type=range]{display:block;width:100%;height:32px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--sky) var(--p,0%),var(--line) var(--p,0%))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--sky)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--bg);border:3px solid var(--sky);box-shadow:0 1px 4px rgb(0 0 0 / .3)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--bg);border:3px solid var(--sky);box-shadow:0 1px 4px rgb(0 0 0 / .3)}
+.ticks{position:absolute;left:12px;right:12px;bottom:0;height:16px;font-size:12px;color:var(--muted)}
+.ticks span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:translateX(-12px)}
+.ticks span:last-child{transform:translateX(calc(-100% + 12px))}
+.when{flex:none;min-width:66px;font-size:20px;font-weight:700;text-align:right;white-space:nowrap}
+
+/* details card */
+.me{width:18px;height:18px;border-radius:50%;background:#1e88e5;border:3px solid #fff;box-shadow:0 0 0 7px rgb(30 136 229 / .25),0 1px 4px rgb(0 0 0 / .35)}
+.sheet{position:fixed;z-index:1200;left:max(12px,env(safe-area-inset-left));top:calc(var(--top-h,120px) + 8px);max-height:calc(100% - var(--top-h,120px) - var(--dock-h) - 20px);overflow:auto;width:min(360px,calc(100% - 24px));padding:18px 18px 12px;background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.sheet h2{margin:0 36px 0 0;font-size:26px;line-height:1.1;letter-spacing:-.01em}
+.x{position:absolute;top:8px;right:8px;width:44px;height:44px;font-size:26px;line-height:1;color:var(--muted);background:none;border:0;border-radius:50%;cursor:pointer}
+.x:hover{background:var(--panel)}
+.hero{display:flex;align-items:center;gap:14px;margin:12px 0 6px}
+.ring2{fill:var(--panel);stroke:var(--line)}
+#spotNeedle{fill:var(--sky);transform-origin:24px 24px;transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+.speed{margin:0;white-space:nowrap}
+.speed b{font-size:40px;line-height:1;font-weight:700}
+.bf{margin:2px 0 0;font-weight:600;color:var(--sky)}
+.u{font-size:14px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0 12px;border-top:1px solid var(--line)}
+.stats div{padding:8px 0;border-bottom:1px solid var(--line)}
+.stats dt{font-size:13px;color:var(--muted)}
+.stats dd{margin:0;white-space:nowrap}
+.stats b{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+#spotGust{color:var(--gust)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.seg{display:inline-flex;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.seg button{min-width:40px;height:36px;padding:0 9px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);background:none;border:0;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .15)}
+.more{display:inline-flex;align-items:center;min-height:44px;margin-top:4px;font-weight:600;color:var(--sky);text-decoration:none}
+.sheet.loading .hero,.sheet.loading .stats{opacity:.45}
+
+@media (max-width:600px){
+  .search{flex:1 1 auto}
+  .maplibregl-ctrl-group{display:none}
+  .bottom{width:auto;left:0;right:0;bottom:0;transform:none}
+  .legend{width:calc(100% - 20px);gap:8px;padding-right:12px}
+  .wg button{padding:0 8px}
+  .dock{border-radius:18px 18px 0 0;border-width:1px 0 0;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .sheet{top:auto;max-height:62%;left:0;right:0;bottom:0;width:auto;border-radius:18px 18px 0 0;padding-bottom:max(14px,env(safe-area-inset-bottom));border-width:1px 0 0}
+  .sheet .stats b{font-size:22px}
+}
+@media (prefers-reduced-motion:reduce){#spotNeedle,.ro-arrow{transition:none}}
+.unote{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.linkbtn{min-height:32px;padding:0 2px;font:inherit;font-weight:600;color:var(--sky);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
