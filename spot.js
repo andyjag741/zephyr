@@ -1,6 +1,5 @@
 {
   const $ = id => document.getElementById(id);
-  const GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search';
   const DEFAULT_PLACE = { name: 'New York', detail: 'New York, United States', lat: 40.7128, lon: -74.006 };
 
   const SPEED = {
@@ -283,21 +282,20 @@
       li.className = 'empty'; li.textContent = 'No places found';
       list.append(li);
     }
-    items.forEach((r, i) => {
-      const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small');
+    items.forEach((r, i) => {   // one line each, e.g. "Newark, New Jersey, US"
+      const li = document.createElement('li'), b = document.createElement('button');
       b.type = 'button'; b.setAttribute('role', 'option'); b.dataset.i = i;
-      b.textContent = r.name;
-      s.textContent = [r.admin1, r.country].filter(Boolean).join(', ');
-      b.append(s); li.append(b); list.append(li);
+      b.textContent = r.label;
+      li.append(b); list.append(li);
     });
     list.hidden = false; q.setAttribute('aria-expanded', 'true');
   }
+  // "City" or "City, State" / "City, Country" (see places.js).
   async function search(text) {
     const my = ++seq;
     try {
-      const res = await fetch(`${GEOCODE}?${new URLSearchParams({ name: text, count: 6, language: 'en', format: 'json' })}`);
-      const j = await res.json();
-      if (my === seq) showResults(j.results || []);
+      const items = await Places.search(text);
+      if (my === seq) showResults(items);
     } catch {
       if (my === seq) setStatus('City search failed. Check your connection.', true);
     }
@@ -306,7 +304,7 @@
     const r = found[i]; if (!r) return;
     q.value = ''; closeResults(); q.blur();
     Units.setRegion(Units.regionFromCountry(r.country_code));
-    choosePlace({ name: r.name, detail: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude });
+    choosePlace({ name: r.name, detail: [r.admin1, r.country].filter(Boolean).join(', '), lat: +r.latitude.toFixed(3), lon: +r.longitude.toFixed(3) });
   }
 
   q.addEventListener('input', () => {

@@ -1,6 +1,5 @@
 {
   const $ = id => document.getElementById(id);
-  const GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search';
   const Data = window.WeatherData;
   // Where the map opens when your location isn't available.
   const FALLBACK = { name: 'New York', detail: 'New York, United States', lat: 40.7128, lon: -74.006 };
@@ -836,7 +835,6 @@
 
   // ---------- search ----------
   const q = $('q'), list = $('results');
-  const searchCache = new Map();
   let found = [], active = -1, timer = 0, seq = 0;
   function closeResults() { list.hidden = true; q.setAttribute('aria-expanded', 'false'); active = -1; }
   function showResults(items) {
@@ -845,22 +843,19 @@
     if (!items.length) {
       const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'No places found'; list.append(li);
     }
-    items.forEach((r, i) => {
-      const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small');
-      b.type = 'button'; b.setAttribute('role', 'option'); b.dataset.i = i; b.textContent = r.name;
-      s.textContent = [r.admin1, r.country].filter(Boolean).join(', ');
-      b.append(s); li.append(b); list.append(li);
+    items.forEach((r, i) => {   // one line each, e.g. "Newark, New Jersey, US"
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'option'); b.dataset.i = i; b.textContent = r.label;
+      li.append(b); list.append(li);
     });
     list.hidden = false; q.setAttribute('aria-expanded', 'true');
   }
+  // "City" or "City, State" / "City, Country" (see places.js).
   async function search(text) {
-    const my = ++seq, key = text.toLowerCase();
-    if (searchCache.has(key)) { showResults(searchCache.get(key)); return; }
+    const my = ++seq;
     try {
-      const res = await fetch(`${GEOCODE}?${new URLSearchParams({ name: text, count: 6, language: 'en', format: 'json' })}`);
-      const j = await res.json();
-      searchCache.set(key, j.results || []);
-      if (my === seq) showResults(j.results || []);
+      const items = await Places.search(text);
+      if (my === seq) showResults(items);
     } catch {
       if (my === seq) setStatus('City search failed. Check your connection.', { err: true, timeout: 4000 });
     }
