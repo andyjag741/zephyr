@@ -928,6 +928,23 @@
   }
   $('locate').addEventListener('click', () => locate(false));
 
+  // ---------- wind alerts (Android app only) ----------
+  // The Zephyr app adds a native "ZephyrAlerts" plugin; in a normal browser this does nothing.
+  const Alerts = window.Capacitor?.isPluginAvailable?.('ZephyrAlerts') ? window.Capacitor.Plugins.ZephyrAlerts : null;
+  if (Alerts) {
+    const bell = $('alerts');
+    const showStatus = () => Alerts.getStatus().then(s => {
+      bell.classList.toggle('on', s.enabled);
+      bell.setAttribute('aria-label', s.enabled ? `Wind alerts on: ${s.watch === 'gusts' ? 'gusts' : 'wind'} ${s.limit} ${s.unit} or more` : 'Wind alerts off');
+    }).catch(() => {});
+    bell.hidden = false;
+    bell.addEventListener('click', () => Alerts.openSettings());
+    // Back from the settings screen: refresh the bell's dot.
+    window.addEventListener('focus', showStatus);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) showStatus(); });
+    showStatus();
+  }
+
   // ---------- start ----------
   syncUnits();
   setLayer(layer);
