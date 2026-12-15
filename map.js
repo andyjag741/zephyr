@@ -1102,7 +1102,8 @@
       if (!isStartup) setStatus('');
       gridStarted = true;   // the move below fetches for this spot once the map settles
       const center = [lastNamed.lon, lastNamed.lat];
-      if (isStartup) map.jumpTo({ center, zoom: Math.max(map.getZoom(), 7) });   // opening the app: regional view
+      if (isStartup && alertFocus) { /* opened from an alert notification: stay on the alert */ }
+      else if (isStartup) map.jumpTo({ center, zoom: Math.max(map.getZoom(), 7) });   // opening the app: regional view
       else if (reduceMotion) map.jumpTo({ center, zoom: LOCATE_ZOOM });
       else map.flyTo({ center, zoom: LOCATE_ZOOM, speed: 1.6, curve: 1.4, essential: true });   // the button: neighbourhood view
     }, err => {
@@ -1121,15 +1122,41 @@
   if (Alerts) {
     const bell = $('alerts');
     const showStatus = () => Alerts.getStatus().then(s => {
-      bell.classList.toggle('on', s.enabled);
-      bell.setAttribute('aria-label', s.enabled ? `Wind alerts on: ${s.watch === 'gusts' ? 'gusts' : 'wind'} ${s.limit} ${s.unit} or more` : 'Wind alerts off');
+      bell.classList.toggle('on', s.enabled || !!s.nws);
+      const parts = [];
+      if (s.enabled) parts.push(`${s.watch === 'gusts' ? 'gusts' : 'wind'} ${s.limit} ${s.unit} or more`);
+      if (s.nws) parts.push('National Weather Service alerts');
+      bell.setAttribute('aria-label', parts.length ? `Alerts on: ${parts.join(', ')}` : 'Alerts off');
     }).catch(() => {});
+    // A tapped NWS alert notification opens that alert here.
+    Alerts.addListener?.('openAlert', showAlertFrom);
     bell.hidden = false;
     bell.addEventListener('click', () => Alerts.openSettings());
     // Back from the settings screen: refresh the bell's dot.
     window.addEventListener('focus', showStatus);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) showStatus(); });
     showStatus();
+  }
+
+  // Opened from an alert notification: go to that spot, open its sheet and the alert (fresh from NWS).
+  let alertFocus = null;
+  function showAlertFrom(d) {
+    const lat = +d.lat, lon = +d.lon;
+    if (!isFinite(lat) || !isFinite(lon) || (!lat && !lon)) return;
+    alertFocus = d;
+    const go = () => {
+      map.jumpTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 8) });
+      const place = { name: 'Selected spot', detail: '', lat: +lat.toFixed(3), lon: +lon.toFixed(3), unnamed: true };
+      openSpot(place);
+      NWS.windAlerts(place.lat, place.lon, { fresh: true }).then(list => {
+        if (spot !== place) return;
+        shownAlerts = list; renderAlerts();
+        const i = Math.max(0, list.findIndex(a => a.event === d.event));
+        if (list[i]) openAlert(list[i], $('nwsAlerts').children[i]);
+        else setStatus(`The ${d.event || 'alert'} has ended.`, { timeout: 5000 });
+      });
+    };
+    if (map.loaded()) go(); else map.once('load', go);
   }
 
   // ---------- start ----------

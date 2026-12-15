@@ -95,10 +95,10 @@ window.NWS = (() => {
   }
 
   /** Active wind alerts for the spot, most serious first: [{ event, kind, ends, url }]. Never rejects. */
-  function windAlerts(lat, lon) {
+  function windAlerts(lat, lon, opts) {
     if (!covered(lat, lon)) return Promise.resolve([]);
     const key = keyOf(lat, lon), hit = cache[key];
-    if (hit && Date.now() - hit.t < TTL) {
+    if (hit && Date.now() - hit.t < TTL && !opts?.fresh) {
       // Drop alerts that have ended since they were cached.
       return Promise.resolve(hit.a.filter(a => !a.ends || Date.parse(a.ends) > Date.now()));
     }
