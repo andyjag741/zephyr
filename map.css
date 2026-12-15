@@ -137,6 +137,20 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .me{width:18px;height:18px;border-radius:50%;background:#1e88e5;border:3px solid #fff;box-shadow:0 0 0 7px rgb(30 136 229 / .25),0 1px 4px rgb(0 0 0 / .35)}
 .sheet{position:fixed;z-index:1200;left:max(12px,env(safe-area-inset-left));top:calc(var(--top-h,120px) + 8px);max-height:calc(100% - var(--top-h,120px) - var(--dock-h) - 20px);overflow:auto;overscroll-behavior:contain;width:min(380px,calc(100% - 24px));padding:14px 16px 10px;background:var(--bg);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
 
+/* official NWS wind alerts: a coloured banner per alert at the top of the sheet; opens the NWS page */
+.nws-list{display:grid;gap:6px;margin:-2px 0 10px}
+.nws{--c:#b26a00;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px 8px 12px;color:var(--ink);text-decoration:none;background:color-mix(in srgb,var(--c) 16%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-left:5px solid var(--c);border-radius:12px}
+.nws:hover{background:color-mix(in srgb,var(--c) 24%,var(--bg))}
+.nws-warning{--c:light-dark(#c62828,#ff5c5c)}
+.nws-watch{--c:light-dark(#d4500a,#ff8a3d)}
+.nws-advisory{--c:light-dark(#a86400,#f5b400)}
+.nws-statement{--c:light-dark(#1565c0,#5aa9ff)}
+.nws-i{flex:none;width:22px;height:22px;color:var(--c)}
+.nws-t{flex:1;min-width:0;display:grid;line-height:1.25}
+.nws-t b{font-size:15px;font-weight:700}
+.nws-t small{font-size:12.5px;color:var(--muted)}
+.nws-go{flex:none;width:16px;height:16px;color:var(--muted)}
+
 /* header: place name + coordinates, gear and close; then the one-line summary */
 .sh-head{display:flex;align-items:flex-start;gap:2px}
 .sh-title{flex:1;min-width:0;padding-top:4px}

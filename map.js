@@ -110,7 +110,7 @@
   });
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Weather: <a href="https://open-meteo.com/">Open-Meteo</a> | Place names: <a href="https://nominatim.org/">Nominatim</a>, <a href="https://www.bigdatacloud.com/">BigDataCloud</a>' }), 'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Weather: <a href="https://open-meteo.com/">Open-Meteo</a> | Place names: <a href="https://nominatim.org/">Nominatim</a>, <a href="https://www.bigdatacloud.com/">BigDataCloud</a> | Alerts: <a href="https://www.weather.gov/">National Weather Service</a>' }), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   // A full reload (not a diff) so 'style.load' fires and the weather layers are added back to the new style.
   darkQuery.addEventListener('change', () => { map.setStyle(styleUrl(), { diff: false }); renderSpot(); });   // hour bars use the theme's speed colours
@@ -764,6 +764,7 @@
     $('spotCoords').textContent = coordText(place.lat, place.lon);
     $('spotMeta').textContent = place.detail;
     if (place.unnamed) nameSpot(place);
+    loadAlerts(place);
     if (wasHidden) updatePadding();
     try {
       const rec = await Data.spot(place.lat, place.lon);   // same cached forecast as the readout
@@ -797,6 +798,41 @@
     const known = Places.cachedName(place.lat, place.lon);
     if (known !== undefined) { apply(known); return; }
     nameTimer = setTimeout(() => { if (spot === place) Places.reverse(place.lat, place.lon).then(apply); }, 600);
+  }
+
+  // ---------- official NWS wind alerts (US only) ----------
+  // In the Android app a link to another site opens in the phone's browser; on the web it opens a new tab.
+  const inApp = !!window.Capacitor?.isNativePlatform?.();
+  const ALERT_ICON = '<svg class="nws-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2Z" fill="currentColor"/><path d="M12 9.5v5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.3" fill="#fff"/></svg>';
+  const GO_ICON = '<svg class="nws-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v10M19 5 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  let shownAlerts = [];
+  function loadAlerts(place) {
+    shownAlerts = []; renderAlerts();
+    NWS.windAlerts(place.lat, place.lon).then(a => { if (spot === place) { shownAlerts = a; renderAlerts(); } });
+  }
+  // "Until Tue 6:00 AM" in the spot's own time zone (once the forecast has told us which one).
+  function untilText(iso) {
+    if (!iso) return 'Until further notice';
+    const opts = { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+    if (spotRec?.timezone) opts.timeZone = spotRec.timezone;
+    try { return 'Until ' + new Date(iso).toLocaleString([], opts); } catch { return 'Until ' + new Date(iso).toLocaleString([], { ...opts, timeZone: undefined }); }
+  }
+  function renderAlerts() {
+    const box = $('nwsAlerts'), list = shownAlerts.filter(a => !a.ends || Date.parse(a.ends) > Date.now()).slice(0, 2);
+    box.replaceChildren();
+    box.hidden = !list.length;
+    list.forEach(a => {
+      const el = document.createElement('a');
+      el.className = `nws nws-${a.kind}`;
+      el.href = a.url;
+      el.rel = 'noopener external';
+      if (!inApp) el.target = '_blank';
+      el.innerHTML = `${ALERT_ICON}<span class="nws-t"><b></b><small></small></span>${GO_ICON}`;
+      el.querySelector('b').textContent = a.event;
+      el.querySelector('small').textContent = `${untilText(a.ends)} · National Weather Service`;
+      el.setAttribute('aria-label', `${a.event}, ${untilText(a.ends)}. Opens the National Weather Service page.`);
+      box.append(el);
+    });
   }
 
   // Shows "now" from the current conditions, or the forecast hour picked on the slider.
@@ -891,12 +927,13 @@
     $('spotArrow').setAttribute('aria-label', `Compass: wind from the ${DIR_WORD[cardinal(vals.wind_direction_10m)]}, blowing toward ${cardinal(target)}`);
     renderHours(d, k);
     revealHour();
+    if (shownAlerts.length) renderAlerts();   // end times in the spot's time zone
   }
 
   function closeSpot() {
     $('settings').hidden = true;
     $('sheet').hidden = true;
-    spot = null; spotRec = null;
+    spot = null; spotRec = null; shownAlerts = [];
     updatePadding();
   }
   $('close').addEventListener('click', closeSpot);
