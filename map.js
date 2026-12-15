@@ -113,7 +113,7 @@
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Weather: <a href="https://open-meteo.com/">Open-Meteo</a> | Place names: <a href="https://nominatim.org/">Nominatim</a>, <a href="https://www.bigdatacloud.com/">BigDataCloud</a>' }), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   // A full reload (not a diff) so 'style.load' fires and the weather layers are added back to the new style.
-  darkQuery.addEventListener('change', () => map.setStyle(styleUrl(), { diff: false }));
+  darkQuery.addEventListener('change', () => { map.setStyle(styleUrl(), { diff: false }); renderSpot(); });   // hour bars use the theme's speed colours
 
   // OpenFreeMap's dark style paints land and sea almost the same black and its labels dim grey.
   // Lift them so coastlines, borders and place names read clearly under the weather.
@@ -800,21 +800,87 @@
   }
 
   // Shows "now" from the current conditions, or the forecast hour picked on the slider.
+  const DIR_WORD = { N: 'north', NNE: 'north-northeast', NE: 'northeast', ENE: 'east-northeast', E: 'east', ESE: 'east-southeast',
+    SE: 'southeast', SSE: 'south-southeast', S: 'south', SSW: 'south-southwest', SW: 'southwest', WSW: 'west-southwest',
+    W: 'west', WNW: 'west-northwest', NW: 'northwest', NNW: 'north-northwest' };
+  const localHour = (d, t, opts) => new Date((t + d.utc_offset_seconds) * 1000).toLocaleString([], { ...opts, timeZone: 'UTC' });
+
+  // e.g. "Moderate breeze from the south, gusting to 38 mph. Easing to 9 mph by 4 AM."
+  function summaryText(d, k, vals) {
+    const su = SPEED[units.speed].label, now = spd(vals.wind_speed_10m), g = spd(vals.wind_gusts_10m);
+    let s = `${BF_NAME[beaufort(vals.wind_speed_10m)]} from the ${DIR_WORD[cardinal(vals.wind_direction_10m)]}`;
+    if (g - now >= Math.max(5, now * 0.3)) s += `, gusting to ${g} ${su}`;
+    s += '.';
+    // Trend over the rest of the 12 hours: the biggest change from this hour, if it's a real one.
+    let peak = null;
+    for (let h = k + 1; h <= MAX_HOUR; h++) {
+      const r = recAt(d, h); if (!r) continue;
+      const diff = r.wind_speed_10m - vals.wind_speed_10m;
+      if (!peak || Math.abs(diff) > Math.abs(peak.diff)) peak = { diff, r };
+    }
+    if (peak && Math.abs(peak.diff) >= Math.max(6, vals.wind_speed_10m * 0.3)) {
+      s += ` ${peak.diff > 0 ? 'Picking up' : 'Easing'} to ${spd(peak.r.wind_speed_10m)} ${su} by ${localHour(d, peak.r.time, { hour: 'numeric' })}.`;
+    } else if (k < MAX_HOUR) {
+      s += ' Steady for the next few hours.';
+    }
+    return s;
+  }
+  const humWord = h => h < 30 ? 'Dry' : h < 60 ? 'Comfortable' : h < 80 ? 'Humid' : 'Very humid';
+
+  // One button per hour, now to +12h: time, direction arrow, speed, gust and a bar in the map's speed colour.
+  function renderHours(d, k) {
+    const ol = $('hours'), su = SPEED[units.speed].label;
+    ol.replaceChildren();
+    for (let h = 0; h <= MAX_HOUR; h++) {
+      const r = recAt(d, h); if (!r) continue;
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.dataset.h = h;
+      if (h === k) b.setAttribute('aria-current', 'true');
+      const t = h === 0 ? 'Now' : localHour(d, r.time, { hour: 'numeric' });
+      const to = (r.wind_direction_10m + 180) % 360;
+      b.setAttribute('aria-label', `${t}: wind ${spd(r.wind_speed_10m)} ${su} from ${cardinal(r.wind_direction_10m)}, gusts ${spd(r.wind_gusts_10m)}`);
+      b.innerHTML = `<span class="h-t"></span><svg class="h-a" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${to}deg)"><path d="M12 3 18 15 13.2 13.4V21h-2.4v-7.6L6 15Z"/></svg>`
+        + `<span class="h-s"></span><span class="h-g"></span><span class="h-bar"></span>`;
+      b.querySelector('.h-t').textContent = t;
+      b.querySelector('.h-s').textContent = spd(r.wind_speed_10m);
+      b.querySelector('.h-g').textContent = spd(r.wind_gusts_10m);
+      b.querySelector('.h-bar').style.background = rampColor(bucketOf(r.wind_speed_10m));
+      li.append(b); ol.append(li);
+    }
+  }
+  // Keep the outlined hour in view as the slider or Play moves (only the strip scrolls, never the page).
+  function revealHour() {
+    const ol = $('hours'), cur = ol.querySelector('[aria-current=true]');
+    if (!cur) return;
+    const li = cur.parentElement, left = li.offsetLeft - ol.offsetLeft, pad = 16;
+    if (left < ol.scrollLeft + pad || left + li.offsetWidth > ol.scrollLeft + ol.clientWidth - pad) {
+      ol.scrollTo({ left: Math.max(0, left - pad - li.offsetWidth), behavior: reduceMotion || playing ? 'auto' : 'smooth' });
+    }
+  }
+  $('hours').addEventListener('click', e => {
+    const b = e.target.closest('button[data-h]'); if (!b) return;
+    stopPlay(); setHour(+b.dataset.h);
+  });
+
   function renderSpot() {
     if (!spotRec || $('sheet').hidden) return;
     const d = spotRec, k = Math.round(hour), su = SPEED[units.speed].label;
     const vals = recAt(d, k) || d.current;
-    const local = new Date((vals.time + d.utc_offset_seconds) * 1000)
-      .toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+    const isNow = vals === d.current;
     $('sheet').classList.remove('loading');
-    $('spotMeta').textContent = `${spot.detail ? spot.detail + ' · ' : ''}${vals === d.current ? 'Now' : 'Forecast'}, ${local} local`;
+    const when = localHour(d, vals.time, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    $('spotMeta').textContent = `${spot.detail ? spot.detail + ' · ' : ''}${isNow ? 'Now' : 'Forecast'} · ${when} local`;
+    $('spotMeta').classList.toggle('fc', !isNow);
+    $('spotSummary').textContent = summaryText(d, k, vals);
     $('spotWind').textContent = spd(vals.wind_speed_10m);
     const bf = beaufort(vals.wind_speed_10m);
     $('spotBf').textContent = `${BF_NAME[bf]} · Beaufort ${bf}`;
     $('spotGust').textContent = spd(vals.wind_gusts_10m);
     $('spotDir').textContent = cardinal(vals.wind_direction_10m);
     $('spotDeg').textContent = Math.round(vals.wind_direction_10m) + '°';
-    $('spotHum').textContent = Math.round(vals.relative_humidity_2m);
+    const hum = Math.round(vals.relative_humidity_2m);
+    $('spotHum').textContent = hum;
+    $('spotHumWord').textContent = humWord(hum);
     $('spotTemp').textContent = tmp(vals.temperature_2m);
     $('spotFeel').textContent = tmp(vals.apparent_temperature);
     document.querySelectorAll('[data-u=speed]').forEach(el => { el.textContent = su; });
@@ -822,16 +888,38 @@
     const target = (vals.wind_direction_10m + 180) % 360;
     needleAngle = needleAngle === null ? target : needleAngle + (((target - needleAngle) % 360 + 540) % 360 - 180);
     $('spotNeedle').style.transform = `rotate(${needleAngle}deg)`;
-    $('spotArrow').setAttribute('aria-label', `Wind blowing toward ${cardinal(target)}`);
+    $('spotArrow').setAttribute('aria-label', `Compass: wind from the ${DIR_WORD[cardinal(vals.wind_direction_10m)]}, blowing toward ${cardinal(target)}`);
+    renderHours(d, k);
+    revealHour();
   }
 
   function closeSpot() {
+    $('settings').hidden = true;
     $('sheet').hidden = true;
     spot = null; spotRec = null;
     updatePadding();
   }
   $('close').addEventListener('click', closeSpot);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('sheet').hidden && document.activeElement !== $('q')) closeSpot(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || document.activeElement === $('q')) return;
+    if (!$('settings').hidden) closeSettings();
+    else if (!$('sheet').hidden) closeSpot();
+  });
+
+  // ---------- units settings (gear on the details sheet) ----------
+  function openSettings() {
+    syncUnits();
+    $('settings').hidden = false;
+    $('gear').setAttribute('aria-expanded', 'true');
+    $('setBack').focus();
+  }
+  function closeSettings() {
+    $('settings').hidden = true;
+    $('gear').setAttribute('aria-expanded', 'false');
+    if (!$('sheet').hidden) $('gear').focus();
+  }
+  $('gear').addEventListener('click', openSettings);
+  $('setBack').addEventListener('click', closeSettings);
 
   // ---------- units ----------
   function syncUnits() {

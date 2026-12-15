@@ -62,42 +62,70 @@
 </div>
 
 <aside id="sheet" class="sheet" aria-labelledby="spotName" hidden>
-  <button id="close" class="x" type="button" aria-label="Close">×</button>
-  <h2 id="spotName">–</h2>
-  <p id="spotCoords" class="coords"></p>
-  <p id="spotMeta" class="muted"></p>
-  <div class="hero">
-    <svg id="spotArrow" viewBox="0 0 48 48" width="56" height="56" aria-hidden="true">
-      <circle cx="24" cy="24" r="22" class="ring2"/>
-      <g id="spotNeedle"><path d="M24 7 L32 22 L26.5 20 L26.5 40 L21.5 40 L21.5 20 L16 22 Z"/></g>
-    </svg>
-    <div>
-      <p class="speed"><b id="spotWind">–</b> <span class="u" data-u="speed">mph</span></p>
+  <header class="sh-head">
+    <div class="sh-title">
+      <h2 id="spotName">–</h2>
+      <p id="spotCoords" class="coords"></p>
+    </div>
+    <button id="gear" class="icon-btn" type="button" aria-label="Units" aria-haspopup="dialog" aria-controls="settings">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button id="close" class="icon-btn" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+  </header>
+  <p id="spotSummary" class="summary"></p>
+  <p id="spotMeta" class="when-line"></p>
+
+  <section class="hero" aria-label="Wind">
+    <div class="hero-main">
+      <p class="speed"><b id="spotWind">–</b><span class="u" data-u="speed">mph</span></p>
       <p id="spotBf" class="bf"></p>
+      <p class="gust-pill"><span>Gusts</span> <b id="spotGust">–</b> <span class="u" data-u="speed">mph</span></p>
     </div>
+    <svg id="spotArrow" class="compass" viewBox="0 0 100 100" role="img">
+      <circle cx="50" cy="50" r="46" class="c-ring"/>
+      <g class="c-ticks"><path d="M50 4.5v4M50 91.5v-4M4.5 50h4M91.5 50h-4M17.8 17.8l2.8 2.8M82.2 17.8l-2.8 2.8M17.8 82.2l2.8-2.8M82.2 82.2l-2.8-2.8"/></g>
+      <text x="50" y="16" class="c-n">N</text><text x="85" y="51" class="c-l">E</text><text x="50" y="86" class="c-l">S</text><text x="15" y="51" class="c-l">W</text>
+      <circle cx="50" cy="50" r="27" class="c-inner"/>
+      <g id="spotNeedle"><path d="M50 26 L58.5 45 L53 43 L53 72 L47 72 L47 43 L41.5 45 Z"/></g>
+    </svg>
+  </section>
+
+  <div class="hours-wrap">
+    <ol id="hours" class="hours" aria-label="Next 12 hours. Tap an hour to show it on the map."></ol>
   </div>
-  <dl class="stats">
-    <div><dt>Gusts</dt><dd><b id="spotGust">–</b> <span class="u" data-u="speed">mph</span></dd></div>
-    <div><dt>From</dt><dd><b id="spotDir">–</b> <span id="spotDeg" class="u"></span></dd></div>
-    <div><dt>Humidity</dt><dd><b id="spotHum">–</b> <span class="u">%</span></dd></div>
-    <div><dt>Temperature</dt><dd><b id="spotTemp">–</b> <span class="u" data-u="temp">°F</span></dd></div>
-    <div><dt>Feels like</dt><dd><b id="spotFeel">–</b> <span class="u" data-u="temp">°F</span></dd></div>
+
+  <dl class="tiles">
+    <div class="tile"><dt>Temperature</dt><dd><b id="spotTemp">–</b><span class="u" data-u="temp">°F</span></dd><dd class="sub">Feels like <span id="spotFeel">–</span><span data-u="temp">°F</span></dd></div>
+    <div class="tile"><dt>Humidity</dt><dd><b id="spotHum">–</b><span class="u">%</span></dd><dd class="sub" id="spotHumWord"></dd></div>
+    <div class="tile"><dt>From</dt><dd><b id="spotDir">–</b></dd><dd class="sub" id="spotDeg"></dd></div>
   </dl>
-  <div class="row">
-    <div class="seg" id="speedUnits" role="group" aria-label="Wind speed unit">
-      <button type="button" data-v="mph">mph</button>
-      <button type="button" data-v="kmh">km/h</button>
-      <button type="button" data-v="kn">kn</button>
-      <button type="button" data-v="ms">m/s</button>
-    </div>
-    <div class="seg" id="tempUnits" role="group" aria-label="Temperature unit">
-      <button type="button" data-v="f">°F</button>
-      <button type="button" data-v="c">°C</button>
-    </div>
+
+  <a id="spotLink" class="more" href="spot.html">24-hour chart and compass <span aria-hidden="true">→</span></a>
+</aside>
+
+<div id="settings" class="sheet settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+  <header class="sh-head">
+    <button id="setBack" class="icon-btn" type="button" aria-label="Back to details">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <h2 id="setTitle" class="sh-title">Units</h2>
+  </header>
+  <p class="set-label" id="speedLabel">Wind speed</p>
+  <div class="seg" id="speedUnits" role="group" aria-labelledby="speedLabel">
+    <button type="button" data-v="mph">mph</button>
+    <button type="button" data-v="kmh">km/h</button>
+    <button type="button" data-v="kn">kn</button>
+    <button type="button" data-v="ms">m/s</button>
+  </div>
+  <p class="set-label" id="tempLabel">Temperature</p>
+  <div class="seg" id="tempUnits" role="group" aria-labelledby="tempLabel">
+    <button type="button" data-v="f">°F</button>
+    <button type="button" data-v="c">°C</button>
   </div>
   <p class="unote"><span id="unitNote"></span> <button type="button" id="autoUnits" class="linkbtn" hidden>Use automatic units</button></p>
-  <a id="spotLink" class="more" href="spot.html">24-hour chart and compass →</a>
-</aside>
+</div>
 
 <div id="bottom" class="bottom">
 <div id="legend" class="legend">
