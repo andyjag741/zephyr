@@ -1109,7 +1109,7 @@
     }, err => {
       btn.disabled = false;
       startData();
-      if (Data.blocked()) return;
+      if (Data.blocked() || alertFocus) return;   // opened on an alert: no "showing New York"
       const msg = err.code === 1 ? 'Location is off, showing New York. Allow location or search for a city.' : 'Could not find your location, showing New York.';
       setStatus(isStartup ? msg : msg.replace(/, showing New York/, ''), { err: !isStartup, timeout: isStartup ? 4000 : 6000 });
     }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
