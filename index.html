@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="map.css?v=202612142243">
+<link rel="stylesheet" href="map.css?v=202612142249">
 </head>
 <body>
 <div id="map" aria-label="Weather map. Tap to move the crosshair."></div>
@@ -106,6 +106,24 @@
   <a id="spotLink" class="more" href="spot.html">24-hour chart and compass <span aria-hidden="true">→</span></a>
 </aside>
 
+<div id="alertSheet" class="sheet alert-sheet" role="dialog" aria-modal="true" aria-labelledby="alTitle" hidden>
+  <header class="sh-head">
+    <button id="alBack" class="icon-btn" type="button" aria-label="Back to details">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="sh-title">
+      <p id="alKind" class="al-kind"></p>
+      <h2 id="alTitle">–</h2>
+    </div>
+  </header>
+  <p id="alUntil" class="al-until"></p>
+  <dl id="alBody" class="al-body"></dl>
+  <p id="alSource" class="al-source"></p>
+  <a id="alLink" class="al-link" href="https://www.weather.gov/" rel="noopener external">View on weather.gov
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5h10v10M19 5 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+</div>
+
 <div id="settings" class="sheet settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
   <header class="sh-head">
     <button id="setBack" class="icon-btn" type="button" aria-label="Back to details">
@@ -156,10 +174,10 @@
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="units.js?v=202612142243"></script>
-<script src="data.js?v=202612142243"></script>
-<script src="places.js?v=202612142243"></script>
-<script src="nws.js?v=202612142243"></script>
-<script src="map.js?v=202612142243"></script>
+<script src="units.js?v=202612142249"></script>
+<script src="data.js?v=202612142249"></script>
+<script src="places.js?v=202612142249"></script>
+<script src="nws.js?v=202612142249"></script>
+<script src="map.js?v=202612142249"></script>
 </body>
 </html>

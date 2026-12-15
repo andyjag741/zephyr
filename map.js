@@ -804,10 +804,11 @@
   // In the Android app a link to another site opens in the phone's browser; on the web it opens a new tab.
   const inApp = !!window.Capacitor?.isNativePlatform?.();
   const ALERT_ICON = '<svg class="nws-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2Z" fill="currentColor"/><path d="M12 9.5v5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.3" fill="#fff"/></svg>';
-  const GO_ICON = '<svg class="nws-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h10v10M19 5 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const GO_ICON = '<svg class="nws-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';   // opens the alert sheet
   let shownAlerts = [];
   function loadAlerts(place) {
     shownAlerts = []; renderAlerts();
+    $('alertSheet').hidden = true;   // a new spot: its alerts may differ
     NWS.windAlerts(place.lat, place.lon).then(a => { if (spot === place) { shownAlerts = a; renderAlerts(); } });
   }
   // "Until Tue 6:00 AM" in the spot's own time zone (once the forecast has told us which one).
@@ -822,18 +823,57 @@
     box.replaceChildren();
     box.hidden = !list.length;
     list.forEach(a => {
-      const el = document.createElement('a');
+      const el = document.createElement('button');
+      el.type = 'button';
       el.className = `nws nws-${a.kind}`;
-      el.href = a.url;
-      el.rel = 'noopener external';
-      if (!inApp) el.target = '_blank';
+      el.setAttribute('aria-haspopup', 'dialog');
       el.innerHTML = `${ALERT_ICON}<span class="nws-t"><b></b><small></small></span>${GO_ICON}`;
       el.querySelector('b').textContent = a.event;
       el.querySelector('small').textContent = `${untilText(a.ends)} · National Weather Service`;
-      el.setAttribute('aria-label', `${a.event}, ${untilText(a.ends)}. Opens the National Weather Service page.`);
+      el.setAttribute('aria-label', `${a.event}, ${untilText(a.ends)}. Show details.`);
+      el.addEventListener('click', () => openAlert(a, el));
       box.append(el);
     });
   }
+
+  // The alert's own sheet: What / Where / When / Impacts (and the NWS advice), then "View on weather.gov",
+  // which opens the official page in the phone's browser (a new tab on the web).
+  let alertOpener = null;
+  function openAlert(a, opener) {
+    alertOpener = opener;
+    const sh = $('alertSheet');
+    sh.className = `sheet alert-sheet nws-${a.kind}`;
+    $('alKind').textContent = { warning: 'Warning', watch: 'Watch', advisory: 'Advisory' }[a.kind] || 'Statement';
+    $('alTitle').textContent = a.event;
+    $('alUntil').textContent = untilText(a.ends);
+    const body = $('alBody');
+    body.replaceChildren();
+    const add = (label, text, cls) => {
+      const div = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      if (cls) div.className = cls;
+      dt.textContent = label; dd.textContent = text;
+      div.append(dt, dd); body.append(div);
+    };
+    const sections = a.sections || [];
+    sections.forEach(s => add(s.label, s.text));
+    if (a.instruction) add('What to do', a.instruction, 'todo');
+    if (!sections.length && !a.instruction) add('Details', 'The full text is on weather.gov.');
+    const sent = a.sent ? new Date(a.sent).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', ...(spotRec?.timezone ? { timeZone: spotRec.timezone, timeZoneName: 'short' } : {}) }) : '';
+    $('alSource').textContent = `Issued by ${a.sender || 'the National Weather Service'}${sent ? ', ' + sent : ''}.`;
+    const link = $('alLink');
+    link.href = a.url;
+    if (inApp) link.removeAttribute('target'); else link.target = '_blank';
+    sh.hidden = false;
+    sh.scrollTop = 0;
+    $('alBack').focus();
+  }
+  function closeAlert() {
+    $('alertSheet').hidden = true;
+    // Back to the banner (it may have been redrawn while the alert was open).
+    (alertOpener?.isConnected ? alertOpener : document.querySelector('#nwsAlerts button'))?.focus();
+    alertOpener = null;
+  }
+  $('alBack').addEventListener('click', closeAlert);
 
   // Shows "now" from the current conditions, or the forecast hour picked on the slider.
   const DIR_WORD = { N: 'north', NNE: 'north-northeast', NE: 'northeast', ENE: 'east-northeast', E: 'east', ESE: 'east-southeast',
@@ -932,6 +972,7 @@
 
   function closeSpot() {
     $('settings').hidden = true;
+    $('alertSheet').hidden = true;
     $('sheet').hidden = true;
     spot = null; spotRec = null; shownAlerts = [];
     updatePadding();
@@ -939,7 +980,8 @@
   $('close').addEventListener('click', closeSpot);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || document.activeElement === $('q')) return;
-    if (!$('settings').hidden) closeSettings();
+    if (!$('alertSheet').hidden) closeAlert();
+    else if (!$('settings').hidden) closeSettings();
     else if (!$('sheet').hidden) closeSpot();
   });
 

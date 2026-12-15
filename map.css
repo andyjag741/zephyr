@@ -150,6 +150,24 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .nws-t b{font-size:15px;font-weight:700}
 .nws-t small{font-size:12.5px;color:var(--muted)}
 .nws-go{flex:none;width:16px;height:16px;color:var(--muted)}
+button.nws{width:100%;font:inherit;text-align:left;cursor:pointer}
+
+/* alert details: What / Where / When / Impacts from the NWS alert, then a link to weather.gov */
+.alert-sheet{z-index:1260;box-shadow:0 -6px 28px rgb(0 0 0 / .28)}
+.alert-sheet .sh-head{align-items:flex-start;gap:6px}
+.alert-sheet .icon-btn{margin:2px 0 0 -8px}
+.alert-sheet .sh-title{border-left:5px solid var(--c);padding:0 0 0 10px}
+.al-kind{margin:0;font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}
+.alert-sheet h2{margin:1px 0 0}
+.al-until{margin:10px 0 0;font-size:15px;font-weight:600}
+.al-body{margin:12px 0 0;display:grid;gap:12px}
+.al-body div{padding:11px 13px 12px;background:var(--panel);border-radius:14px}
+.al-body dt{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.al-body dd{margin:3px 0 0;font-size:15.5px;line-height:1.45;white-space:pre-line}
+.al-body .todo{background:color-mix(in srgb,var(--c) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.al-source{margin:12px 0 0;font-size:12.5px;color:var(--muted)}
+.al-link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;margin:14px 0 4px;font-weight:700;font-size:16px;color:var(--on-sky);background:var(--sky);border-radius:999px;text-decoration:none}
+.al-link:hover{filter:brightness(1.07)}
 
 /* header: place name + coordinates, gear and close; then the one-line summary */
 .sh-head{display:flex;align-items:flex-start;gap:2px}

@@ -6,7 +6,7 @@
 // spot's forecast zone and county, so the banner can open that alert's official page directly.
 window.NWS = (() => {
   const API = 'https://api.weather.gov';
-  const KEY = 'wt.nws', TTL = 10 * 60e3, MAX = 200;
+  const KEY = 'wt.nws2', TTL = 10 * 60e3, MAX = 200;
   const WIND = /\b(wind|gale|hurricane|tropical storm|dust storm|small craft|storm warning|storm watch)\b/i;
   const NOT_WIND = /\b(wind chill|winter storm|ice storm|snow|freez)/i;
   const RANK = { Warning: 0, Watch: 1, Advisory: 2, Statement: 3 };
@@ -58,6 +58,21 @@ window.NWS = (() => {
     return 'https://forecast.weather.gov/MapClick.php?' + new URLSearchParams(ll);
   }
 
+  // NWS text is hard-wrapped at ~70 characters: join the lines of each paragraph back together.
+  const tidy = t => (t || '').trim().split(/\n\s*\n/).map(par => par.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join('\n\n');
+  const LABEL = { WHAT: 'What', WHERE: 'Where', WHEN: 'When', IMPACTS: 'Impacts', 'ADDITIONAL DETAILS': 'Additional details' };
+  // "* WHAT...South winds 20 to 30 mph…" -> [{ label: 'What', text: 'South winds 20 to 30 mph…' }, …]
+  function sectionsOf(desc) {
+    const out = [];
+    for (const part of (desc || '').split(/\n\s*\*\s+|^\s*\*\s+/)) {
+      const m = part.match(/^([A-Z][A-Z /]+?)\.\.\.([\s\S]*)$/);
+      if (m) out.push({ label: LABEL[m[1].trim()] || m[1].trim().toLowerCase().replace(/^./, c => c.toUpperCase()), text: tidy(m[2]) });
+    }
+    // No "* WHAT..." parts (some marine and tropical alerts): keep the whole text as one section.
+    if (!out.length && desc) out.push({ label: 'Details', text: tidy(desc) });
+    return out;
+  }
+
   async function lookUp(lat, lon) {
     const q = new URLSearchParams({ point: `${lat.toFixed(4)},${lon.toFixed(4)}`, status: 'actual', message_type: 'alert,update' });
     const j = await getJSON(`${API}/alerts/active?${q}`);
@@ -67,7 +82,8 @@ window.NWS = (() => {
       if (!p || !WIND.test(p.event) || NOT_WIND.test(p.event) || seen.has(p.event)) continue;
       seen.add(p.event);
       const kind = Object.keys(RANK).find(k => p.event.includes(k)) || 'Statement';
-      out.push({ event: p.event, kind: kind.toLowerCase(), rank: RANK[kind], ends: p.ends || p.expires || null });
+      out.push({ event: p.event, kind: kind.toLowerCase(), rank: RANK[kind], ends: p.ends || p.expires || null,
+        sections: sectionsOf(p.description), instruction: tidy(p.instruction), sender: p.senderName || '', sent: p.sent || null });
     }
     out.sort((a, b) => a.rank - b.rank);
     if (out.length) {
