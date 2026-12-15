@@ -137,6 +137,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 .me{width:18px;height:18px;border-radius:50%;background:#1e88e5;border:3px solid #fff;box-shadow:0 0 0 7px rgb(30 136 229 / .25),0 1px 4px rgb(0 0 0 / .35)}
 .sheet{position:fixed;z-index:1200;left:max(12px,env(safe-area-inset-left));top:calc(var(--top-h,120px) + 8px);max-height:calc(100% - var(--top-h,120px) - var(--dock-h) - 20px);overflow:auto;width:min(360px,calc(100% - 24px));padding:18px 18px 12px;background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
 .sheet h2{margin:0 36px 0 0;font-size:26px;line-height:1.1;letter-spacing:-.01em}
+.sheet .coords{margin:3px 0 2px;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .x{position:absolute;top:8px;right:8px;width:44px;height:44px;font-size:26px;line-height:1;color:var(--muted);background:none;border:0;border-radius:50%;cursor:pointer}
 .x:hover{background:var(--panel)}
 .hero{display:flex;align-items:center;gap:14px;margin:12px 0 6px}

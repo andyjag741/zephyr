@@ -6,6 +6,7 @@ It's plain HTML, CSS and JavaScript: no build step, no server and no API keys.
 
 ## Data and credits
 
+- Place names: [Nominatim](https://nominatim.org/) (OpenStreetMap data) and, over open water, [BigDataCloud](https://www.bigdatacloud.com/)
 - Weather: [Open-Meteo](https://open-meteo.com/), free for non-commercial use, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Map: [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://www.openmaptiles.org/), data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - Map rendering: [MapLibre GL JS](https://maplibre.org/)

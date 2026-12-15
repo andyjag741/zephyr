@@ -110,7 +110,7 @@
   });
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Weather: <a href="https://open-meteo.com/">Open-Meteo</a>' }), 'bottom-right');
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Weather: <a href="https://open-meteo.com/">Open-Meteo</a> | Place names: <a href="https://nominatim.org/">Nominatim</a>, <a href="https://www.bigdatacloud.com/">BigDataCloud</a>' }), 'bottom-right');
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   // A full reload (not a diff) so 'style.load' fires and the weather layers are added back to the new style.
   darkQuery.addEventListener('change', () => map.setStyle(styleUrl(), { diff: false }));
@@ -747,7 +747,7 @@
   function centrePlace() {
     const c = map.getCenter();
     if (lastNamed && pxDist([lastNamed.lon, lastNamed.lat], c) < 24) return lastNamed;
-    return { name: 'Selected spot', detail: '', lat: +c.lat.toFixed(3), lon: +wrapLon(c.lng).toFixed(3) };
+    return { name: 'Selected spot', detail: '', lat: +c.lat.toFixed(3), lon: +wrapLon(c.lng).toFixed(3), unnamed: true };
   }
   function followCentre() {
     if ($('sheet').hidden || !spot) return;
@@ -760,11 +760,10 @@
     const wasHidden = sheet.hidden;
     sheet.hidden = false;
     sheet.classList.add('loading');
-    $('spotName').textContent = place.name;
-    $('spotMeta').textContent = place.detail || coordText(place.lat, place.lon);
-    const link = new URLSearchParams({ lat: place.lat.toFixed(3), lon: place.lon.toFixed(3), name: place.name });
-    if (place.detail) link.set('detail', place.detail);
-    $('spotLink').href = 'spot.html?' + link;
+    showName(place);
+    $('spotCoords').textContent = coordText(place.lat, place.lon);
+    $('spotMeta').textContent = place.detail;
+    if (place.unnamed) nameSpot(place);
     if (wasHidden) updatePadding();
     try {
       const rec = await Data.spot(place.lat, place.lon);   // same cached forecast as the readout
@@ -779,6 +778,27 @@
     }
   }
 
+  function showName(place) {
+    $('spotName').textContent = place.name;
+    const link = new URLSearchParams({ lat: place.lat.toFixed(3), lon: place.lon.toFixed(3), name: place.name });
+    if (place.detail) link.set('detail', place.detail);
+    $('spotLink').href = 'spot.html?' + link;
+  }
+  // A tapped or panned-to spot gets its place name ("Jamaica, Queens, NY", "Atlantic Ocean").
+  // Cached names show at once; new ones are looked up only after the map has been still for a moment.
+  let nameTimer = 0;
+  function nameSpot(place) {
+    clearTimeout(nameTimer);
+    const apply = n => {
+      if (!n) return;   // no name here: keep "Selected spot"
+      place.name = n; place.unnamed = false;
+      if (spot === place) showName(place);
+    };
+    const known = Places.cachedName(place.lat, place.lon);
+    if (known !== undefined) { apply(known); return; }
+    nameTimer = setTimeout(() => { if (spot === place) Places.reverse(place.lat, place.lon).then(apply); }, 600);
+  }
+
   // Shows "now" from the current conditions, or the forecast hour picked on the slider.
   function renderSpot() {
     if (!spotRec || $('sheet').hidden) return;
@@ -787,7 +807,7 @@
     const local = new Date((vals.time + d.utc_offset_seconds) * 1000)
       .toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
     $('sheet').classList.remove('loading');
-    $('spotMeta').textContent = `${spot.detail || coordText(spot.lat, spot.lon)} · ${vals === d.current ? 'Now' : 'Forecast'}, ${local} local`;
+    $('spotMeta').textContent = `${spot.detail ? spot.detail + ' · ' : ''}${vals === d.current ? 'Now' : 'Forecast'}, ${local} local`;
     $('spotWind').textContent = spd(vals.wind_speed_10m);
     const bf = beaufort(vals.wind_speed_10m);
     $('spotBf').textContent = `${BF_NAME[bf]} · Beaufort ${bf}`;
@@ -911,7 +931,7 @@
       const ll = [pos.coords.latitude, pos.coords.longitude];
       if (!meDot) { const d = document.createElement('div'); d.className = 'me'; meDot = new maplibregl.Marker({ element: d }); }
       meDot.setLngLat([ll[1], ll[0]]).addTo(map);
-      lastNamed = { name: 'Your location', detail: coordText(ll[0], ll[1]), lat: +ll[0].toFixed(3), lon: +ll[1].toFixed(3) };
+      lastNamed = { name: 'Your location', detail: 'Your location', lat: +ll[0].toFixed(3), lon: +ll[1].toFixed(3), unnamed: true };   // named like any spot, e.g. "Jamaica, Queens, NY"
       if (!isStartup) setStatus('');
       gridStarted = true;   // the move below fetches for this spot once the map settles
       const center = [lastNamed.lon, lastNamed.lat];

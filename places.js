@@ -92,5 +92,82 @@ window.Places = (() => {
     return out;
   }
 
-  return { search };
+  // ---------- place names for a spot (reverse geocoding) ----------
+  // Nominatim (OpenStreetMap) names towns and neighbourhoods: "Jamaica, Queens, NY", "Stroudsburg, PA".
+  // It has no names for open water, so then BigDataCloud's free client-side service is asked for the
+  // ocean or sea ("Atlantic Ocean"). Names are cached in this browser for 90 days by ~1 km square, and
+  // requests go out at most one per 1.1 s (Nominatim's usage policy), so a spot is only looked up once.
+  const NOMINATIM = 'https://nominatim.openstreetmap.org/reverse';
+  const BDC = 'https://api.bigdatacloud.net/data/reverse-geocode-client';
+  const NAME_KEY = 'wt.names', NAME_TTL = 90 * 864e5, NAME_MAX = 400;
+  const WATER = /\b(ocean|sea|gulf|bay|strait|channel|sound|lake|bight|passage)\b/i;
+  let names = {};
+  try { names = JSON.parse(localStorage.getItem(NAME_KEY)) || {}; } catch { names = {}; }
+  const pending = new Map();
+  let nextSlot = 0;
+
+  const nameKey = (lat, lon) => `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  function saveNames() {
+    const keys = Object.keys(names);
+    if (keys.length > NAME_MAX) keys.sort((a, b) => names[a][1] - names[b][1]).slice(0, keys.length - NAME_MAX).forEach(k => delete names[k]);
+    try { localStorage.setItem(NAME_KEY, JSON.stringify(names)); } catch { /* storage full or blocked: keep in memory */ }
+  }
+
+  /** A name already known for this spot: a string, '' for "no name here", or undefined if never asked. */
+  function cachedName(lat, lon) {
+    const hit = names[nameKey(lat, lon)];
+    return hit && Date.now() - hit[1] < NAME_TTL ? hit[0] : undefined;
+  }
+
+  // "Jamaica, Queens, NY" / "Stroudsburg, PA" / "4th Arrondissement, Paris, France".
+  // Returns '' when OSM only knows the state or country here (open water, e.g. a lake).
+  function formatAddress(a) {
+    const town = a.city || a.town || a.village || a.hamlet || a.municipality;
+    const us = a.country_code === 'us';
+    // US: neighbourhood + borough/town ("Jamaica, Queens"); elsewhere: district + city ("4th Arrondissement, Paris").
+    const local = (us ? [a.quarter, a.suburb, town] : [a.quarter || a.suburb, town])
+      .filter((v, i, all) => v && all.indexOf(v) === i).slice(0, 2);
+    if (!local.length && a.county) local.push(a.county);
+    if (!local.length) return '';
+    const iso = a['ISO3166-2-lvl4'] || '';
+    return [...local, us && iso.startsWith('US-') ? iso.slice(3) : a.country].filter(Boolean).join(', ');
+  }
+
+  async function lookUp(lat, lon) {
+    const wait = nextSlot - Date.now();
+    nextSlot = Math.max(Date.now(), nextSlot) + 1100;
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
+    const q = { lat: lat.toFixed(4), lon: lon.toFixed(4), format: 'jsonv2', zoom: 14, 'accept-language': 'en' };
+    const res = await fetch(`${NOMINATIM}?${new URLSearchParams(q)}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    const n = j.address ? formatAddress(j.address) : '';
+    if (n) return n;
+    // Open water: ask for the ocean, sea or lake; else just the state or country.
+    const wide = j.address ? [j.address.state, j.address.country].filter(Boolean).join(', ') : '';
+    try {
+      const r2 = await fetch(`${BDC}?${new URLSearchParams({ latitude: lat.toFixed(4), longitude: lon.toFixed(4), localityLanguage: 'en' })}`);
+      if (r2.ok) {
+        const b = await r2.json();
+        const water = (b.localityInfo?.informative || []).map(x => x.name).find(x => WATER.test(x || ''));
+        if (water) return water;
+      }
+    } catch { /* fall through to the wider name */ }
+    return wide;
+  }
+
+  /** Resolves to a place name, or '' when there isn't one (or the lookup failed). Never rejects. */
+  function reverse(lat, lon) {
+    const key = nameKey(lat, lon), known = cachedName(lat, lon);
+    if (known !== undefined) return Promise.resolve(known);
+    if (pending.has(key)) return pending.get(key);
+    const p = lookUp(lat, lon)
+      .then(n => { names[key] = [n, Date.now()]; saveNames(); return n; })
+      .catch(() => '')   // network trouble: show the fallback now, try again next time
+      .finally(() => pending.delete(key));
+    pending.set(key, p);
+    return p;
+  }
+
+  return { search, reverse, cachedName };
 })();
