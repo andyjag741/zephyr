@@ -938,15 +938,45 @@
     stopPlay(); setHour(+b.dataset.h);
   });
 
+  // "Now · updated 12 min ago" (when the data was fetched), or "Forecast · Tue 7:00 AM local" for a later hour.
+  function ago(ms) {
+    const min = Math.floor(ms / 60e3);
+    if (min < 1) return 'updated just now';
+    if (min < 60) return `updated ${min} min ago`;
+    const hr = Math.floor(min / 60);
+    return `updated ${hr} hr ago`;
+  }
+  function renderMeta(d, vals, isNow) {
+    const tail = isNow ? `Now · ${ago(Date.now() - d.at)}`
+      : `Forecast · ${localHour(d, vals.time, { weekday: 'short', hour: 'numeric', minute: '2-digit' })} local`;
+    $('spotMeta').textContent = `${spot.detail ? spot.detail + ' · ' : ''}${tail}`;
+    $('spotMeta').classList.toggle('fc', !isNow);
+  }
+  // While the sheet is open, keep "updated … ago" current, and fetch again once the data is 30 minutes old.
+  let refreshing = false;
+  function tickSpot() {
+    if ($('sheet').hidden || !spotRec || !spot || document.hidden) return;
+    if (Date.now() - spotRec.at > Data.TTL && !refreshing) {
+      const place = spot;
+      refreshing = true;
+      Data.spot(place.lat, place.lon)
+        .then(rec => { if (spot === place) { spotRec = rec; renderSpot(); } })
+        .catch(() => {})
+        .finally(() => { refreshing = false; });
+    }
+    const vals = recAt(spotRec, Math.round(hour)) || spotRec.current;
+    renderMeta(spotRec, vals, vals === spotRec.current);
+  }
+  setInterval(tickSpot, 30e3);
+  document.addEventListener('visibilitychange', tickSpot);
+
   function renderSpot() {
     if (!spotRec || $('sheet').hidden) return;
     const d = spotRec, k = Math.round(hour), su = SPEED[units.speed].label;
     const vals = recAt(d, k) || d.current;
     const isNow = vals === d.current;
     $('sheet').classList.remove('loading');
-    const when = localHour(d, vals.time, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-    $('spotMeta').textContent = `${spot.detail ? spot.detail + ' · ' : ''}${isNow ? 'Now' : 'Forecast'} · ${when} local`;
-    $('spotMeta').classList.toggle('fc', !isNow);
+    renderMeta(d, vals, isNow);
     $('spotSummary').textContent = summaryText(d, k, vals);
     $('spotWind').textContent = spd(vals.wind_speed_10m);
     const bf = beaufort(vals.wind_speed_10m);
