@@ -67,6 +67,119 @@
     s.classList.toggle('err', !!isErr);
   }
 
+  // ---------- "Use my phone": turn the dial with the phone's compass ----------
+  // North on the dial matches the real world, the orange mark at the top is the way you face, and the
+  // line under the dial says where the wind comes from relative to you. Off when you leave the page.
+  const Phone = (() => {
+    const box = $('phoneBox'), btn = $('usePhone');
+    let on = false, heading = null, shown = null, raf = 0, waitTimer = 0, windFrom = null, windKmh = 0;
+    let samples = [], unsureSince = 0, sureSince = 0, lastRel = '';
+    const askFirst = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+    const norm = a => ((a % 360) + 360) % 360;
+    const diff = (a, b) => ((a - b) % 360 + 540) % 360 - 180;   // shortest turn from b to a
+    const screenAngle = () => (screen.orientation ? screen.orientation.angle : window.orientation) || 0;
+
+    // Wind relative to where you face: "Headwind", "Tailwind", "From your left", "From your right".
+    function relative(face) {
+      if (windFrom === null) return '';
+      if (windKmh < 2) return 'Calm';
+      const r = norm(windFrom - face);
+      if (r <= 35 || r >= 325) return 'Headwind';
+      if (r >= 145 && r <= 215) return 'Tailwind';
+      return r < 180 ? 'From your right' : 'From your left';
+    }
+
+    function feed(h, iosAccuracy) {
+      const now = performance.now();
+      if (heading === null) { $('phoneMsg').hidden = true; clearTimeout(waitTimer); }
+      heading = norm(h);
+      // Unreliable? iOS says so; elsewhere the reading jitters back and forth without really turning.
+      let unsure = iosAccuracy != null && (iosAccuracy < 0 || iosAccuracy > 25);
+      samples.push([now, heading]);
+      while (samples.length && now - samples[0][0] > 1500) samples.shift();
+      if (iosAccuracy == null && samples.length > 8) {
+        let path = 0;
+        for (let i = 1; i < samples.length; i++) path += Math.abs(diff(samples[i][1], samples[i - 1][1]));
+        const net = Math.abs(diff(samples[samples.length - 1][1], samples[0][1]));
+        unsure = path > 90 && path > 4 * Math.max(net, 10);   // lots of movement that goes nowhere
+      }
+      if (unsure) { sureSince = 0; unsureSince ||= now; } else { unsureSince = 0; sureSince ||= now; }
+      const tip = $('calTip');
+      if (tip.hidden && unsureSince && now - unsureSince > 1200) tip.hidden = false;
+      else if (!tip.hidden && sureSince && now - sureSince > 4000) tip.hidden = true;
+      if (!raf) raf = requestAnimationFrame(draw);
+    }
+    const onAbsolute = e => { if (e.absolute !== false && e.alpha != null) feed(360 - e.alpha + screenAngle(), null); };
+    const onIos = e => { if (e.webkitCompassHeading != null) feed(e.webkitCompassHeading + screenAngle(), e.webkitCompassAccuracy); };
+
+    function draw() {
+      raf = 0;
+      if (!on || heading === null) return;
+      shown = shown === null ? heading : norm(shown + diff(heading, shown) * 0.25);   // smooth the needle
+      $('rose').setAttribute('transform', `rotate(${(-shown).toFixed(1)} 110 110)`);
+      // keep N, E, S, W upright
+      document.querySelectorAll('#rose .card').forEach(t => t.setAttribute('transform', `rotate(${shown.toFixed(1)} ${t.getAttribute('x')} ${+t.getAttribute('y') - 6})`));
+      $('facingDir').textContent = `Facing ${cardinal(shown)} · wind from ${windFrom === null ? '–' : cardinal(windFrom)}`;
+      const rel = relative(shown);
+      if (rel !== lastRel) { lastRel = rel; $('relWind').textContent = rel; }
+      if (Math.abs(diff(heading, shown)) > 0.3) raf = requestAnimationFrame(draw);
+    }
+
+    async function start() {
+      let denied = false;
+      if (askFirst) {   // iPhone and iPad ask before giving motion data
+        try { denied = await DeviceOrientationEvent.requestPermission() !== 'granted'; } catch { denied = true; }
+      }
+      on = true; heading = null; shown = null; lastRel = ''; samples = []; unsureSince = sureSince = 0;
+      btn.setAttribute('aria-checked', 'true');
+      $('facingMark').hidden = false;
+      $('facing').hidden = false;
+      $('relWind').textContent = ''; $('facingDir').textContent = 'Finding north…';
+      // Android gives a north-based reading; iPhone adds webkitCompassHeading to the ordinary event.
+      addEventListener('deviceorientationabsolute', onAbsolute);
+      addEventListener('deviceorientation', onIos);
+      waitTimer = setTimeout(() => {
+        if (on && heading === null) {
+          stop();
+          fail(denied ? 'Motion access was not allowed, so Zephyr can’t read the compass.' : 'No compass reading from this device.');
+        }
+      }, 3000);
+    }
+    function stop() {
+      if (!on) return;
+      on = false;
+      clearTimeout(waitTimer);
+      cancelAnimationFrame(raf); raf = 0;
+      removeEventListener('deviceorientation', onIos);
+      removeEventListener('deviceorientationabsolute', onAbsolute);
+      btn.setAttribute('aria-checked', 'false');
+      $('rose').removeAttribute('transform');
+      document.querySelectorAll('#rose .card').forEach(t => t.removeAttribute('transform'));
+      $('facingMark').hidden = true; $('facing').hidden = true; $('calTip').hidden = true;
+    }
+    function fail(msg) {
+      const m = $('phoneMsg');
+      m.textContent = msg; m.hidden = false;
+      setTimeout(() => { m.hidden = true; }, 6000);
+    }
+
+    return {
+      init() {
+        // Phones and tablets only: a desktop has no compass.
+        if (!matchMedia('(pointer:coarse)').matches || !('DeviceOrientationEvent' in window)) return;
+        box.hidden = false;
+        btn.addEventListener('click', () => (on ? stop() : start()));
+        // Leaving the page (or the app going to the background) turns it off to save battery.
+        document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+        addEventListener('pagehide', stop);
+      },
+      setWind(from, kmh) {
+        windFrom = from; windKmh = kmh;
+        if (on && shown !== null) { lastRel = ''; if (!raf) raf = requestAnimationFrame(draw); }
+      },
+    };
+  })();
+
   // ---------- compass ticks ----------
   (() => {
     const g = $('ticks');
@@ -156,6 +269,7 @@
     $('arrow').style.transform = `rotate(${state.arrowAngle}deg)`;
     $('compass').setAttribute('aria-label',
       `Wind from ${cardinal(c.wind_direction_10m)} at ${spd(c.wind_speed_10m)} ${su}, blowing toward ${cardinal(target)}`);
+    Phone.setWind(c.wind_direction_10m, c.wind_speed_10m);
 
     // Hourly summary
     const h = d.hourly;
@@ -356,6 +470,8 @@
     lastNarrow = n;
   });
   sizeObserver.observe(document.querySelector('.fig'));
+
+  Phone.init();
 
   // Refresh every 10 minutes while the page is open.
   // Every 5 minutes: free if the cached forecast is under 30 minutes old, one request otherwise.

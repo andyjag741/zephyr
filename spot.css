@@ -66,6 +66,21 @@ main{max-width:1080px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right
 .big{font-size:34px;font-weight:700;text-anchor:middle;fill:var(--ink)}
 .unit{font-size:14px;font-weight:600;text-anchor:middle;fill:var(--muted)}
 
+/* "Use my phone": the rose turns so N matches the real world; the mark at the top is where you face */
+.facing-mark{fill:var(--gust)}
+.phone{display:grid;justify-items:center;gap:8px;margin-top:10px;text-align:center}
+.pswitch{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 16px 0 10px;font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;cursor:pointer}
+.ps-track{position:relative;width:38px;height:22px;background:var(--line);border-radius:999px;transition:background .15s}
+.ps-track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;background:var(--bg);border-radius:50%;box-shadow:0 1px 2px rgb(0 0 0 / .3);transition:transform .15s}
+.pswitch[aria-checked=true] .ps-track{background:var(--sky)}
+.pswitch[aria-checked=true] .ps-track::after{transform:translateX(16px)}
+.pswitch:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.facing{display:grid;gap:2px;margin:0}
+.facing b{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-size:26px;line-height:1.1;font-weight:700;color:var(--gust)}
+.facing span{font-size:15px;color:var(--muted)}
+.caltip,.phone-msg{max-width:300px;margin:0;padding:8px 12px;font-size:14px;line-height:1.35;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.caltip::before{content:"∞ ";font-weight:700;color:var(--sky)}
+
 h2{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
 .beaufort{margin:12px 0 4px;font-size:19px;font-weight:600;color:var(--sky)}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0 18px;border-top:1px solid var(--line)}
@@ -107,6 +122,6 @@ h2{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em;font-weight:70
   h2{font-size:28px}
   .fig{height:240px}
 }
-@media (prefers-reduced-motion:reduce){.arrow{transition:none}}
+@media (prefers-reduced-motion:reduce){.arrow,.ps-track,.ps-track::after{transition:none}}
 .unote{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .linkbtn{min-height:32px;padding:0 2px;font:inherit;font-weight:600;color:var(--sky);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}

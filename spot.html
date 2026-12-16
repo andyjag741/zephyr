@@ -12,8 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="spot.css?v=202612152001">
-<link rel="stylesheet" href="settings.css?v=202612152001">
+<link rel="stylesheet" href="spot.css?v=202612152011">
+<link rel="stylesheet" href="settings.css?v=202612152011">
 </head>
 <body>
 <header class="top">
@@ -39,20 +39,32 @@
   <section class="now" aria-labelledby="place">
     <div class="dial">
       <svg id="compass" viewBox="0 0 220 220" role="img" aria-label="Wind direction compass">
-        <circle cx="110" cy="110" r="104" class="face"/>
-        <g id="ticks"></g>
-        <text x="110" y="30" class="card">N</text>
-        <text x="194" y="115" class="card">E</text>
-        <text x="110" y="200" class="card">S</text>
-        <text x="26" y="115" class="card">W</text>
-        <g id="arrow" class="arrow">
-          <path d="M110 34 L124 62 L114 58 L114 150 L106 150 L106 58 L96 62 Z" class="shaft"/>
-          <path d="M101 188 L106 160 L114 160 L119 188 L110 182 Z" class="tail"/>
+        <!-- the rose turns with the phone ("Use my phone") so N points to real north -->
+        <g id="rose">
+          <circle cx="110" cy="110" r="104" class="face"/>
+          <g id="ticks"></g>
+          <text x="110" y="30" class="card">N</text>
+          <text x="194" y="115" class="card">E</text>
+          <text x="110" y="200" class="card">S</text>
+          <text x="26" y="115" class="card">W</text>
+          <g id="arrow" class="arrow">
+            <path d="M110 34 L124 62 L114 58 L114 150 L106 150 L106 58 L96 62 Z" class="shaft"/>
+            <path d="M101 188 L106 160 L114 160 L119 188 L110 182 Z" class="tail"/>
+          </g>
         </g>
+        <path id="facingMark" class="facing-mark" d="M110 19 L102 3 L118 3 Z" hidden/>
         <circle cx="110" cy="110" r="44" class="hub"/>
         <text id="dialSpeed" x="110" y="112" class="big">–</text>
         <text id="dialUnit" x="110" y="134" class="unit">mph</text>
       </svg>
+      <div class="phone" id="phoneBox" hidden>
+        <button id="usePhone" class="pswitch" type="button" role="switch" aria-checked="false">
+          <span class="ps-track" aria-hidden="true"></span>Use my phone
+        </button>
+        <p id="facing" class="facing" hidden><b id="relWind" aria-live="polite"></b><span id="facingDir"></span></p>
+        <p id="calTip" class="caltip" role="status" hidden>The compass looks unsure. Move your phone in a figure-8 a few times.</p>
+        <p id="phoneMsg" class="phone-msg" role="status" hidden></p>
+      </div>
     </div>
 
     <div class="facts">
@@ -81,10 +93,10 @@
 <footer class="foot">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>, free under CC BY 4.0.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="units.js?v=202612152001"></script>
-<script src="settings.js?v=202612152001"></script>
-<script src="data.js?v=202612152001"></script>
-<script src="places.js?v=202612152001"></script>
-<script src="spot.js?v=202612152001"></script>
+<script src="units.js?v=202612152011"></script>
+<script src="settings.js?v=202612152011"></script>
+<script src="data.js?v=202612152011"></script>
+<script src="places.js?v=202612152011"></script>
+<script src="spot.js?v=202612152011"></script>
 </body>
 </html>
