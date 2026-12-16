@@ -1,6 +1,6 @@
 // Shared unit choice for the map and compass pages.
 // Automatic: mph and °F for places in the US (and its territories), km/h and °C elsewhere.
-// Picking a unit by hand overrides that everywhere and is remembered in this browser.
+// Picking a unit in Settings (settings.js) overrides that everywhere and is saved on this device.
 window.Units = (() => {
   const KEY = 'wt.unitChoice';
   const AUTO = { speed: 'auto', temp: 'auto' };
@@ -42,6 +42,12 @@ window.Units = (() => {
   }
 
   let choice = load();
+  // Inside the Zephyr Android app: alerts, the Now Bar and notifications use the same wind unit.
+  function toApp() {
+    const app = window.Capacitor?.isPluginAvailable?.('ZephyrAlerts') ? window.Capacitor.Plugins.ZephyrAlerts : null;
+    app?.setUnits?.({ speed: choice.speed })?.catch?.(() => {});   // older app versions don't have it
+  }
+  toApp();
   // Until a place is known, guess from this device's own time zone.
   let region = regionFromTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone) || 'intl';
   const listeners = [];
@@ -61,8 +67,8 @@ window.Units = (() => {
     },
     isAuto: kind => (kind ? choice[kind] === 'auto' : choice.speed === 'auto' && choice.temp === 'auto'),
     region: () => region,
-    choose(kind, value) { choice[kind] = value; save(); notify(); },
-    useAuto() { choice = { ...AUTO }; save(); notify(); },
+    choose(kind, value) { choice[kind] = value; save(); toApp(); notify(); },
+    useAuto() { choice = { ...AUTO }; save(); toApp(); notify(); },
     // Returns true when the region changed and automatic units now differ.
     setRegion(r) {
       if (!r || r === region) return false;

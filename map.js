@@ -1001,7 +1001,6 @@
   }
 
   function closeSpot() {
-    $('settings').hidden = true;
     $('alertSheet').hidden = true;
     $('sheet').hidden = true;
     spot = null; spotRec = null; shownAlerts = [];
@@ -1009,42 +1008,16 @@
   }
   $('close').addEventListener('click', closeSpot);
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || document.activeElement === $('q')) return;
+    if (e.key !== 'Escape' || document.activeElement === $('q') || Settings.isOpen()) return;   // Settings closes itself
     if (!$('alertSheet').hidden) closeAlert();
-    else if (!$('settings').hidden) closeSettings();
     else if (!$('sheet').hidden) closeSpot();
   });
 
-  // ---------- units settings (gear on the details sheet) ----------
-  function openSettings() {
-    syncUnits();
-    $('settings').hidden = false;
-    $('gear').setAttribute('aria-expanded', 'true');
-    $('setBack').focus();
-  }
-  function closeSettings() {
-    $('settings').hidden = true;
-    $('gear').setAttribute('aria-expanded', 'false');
-    if (!$('sheet').hidden) $('gear').focus();
-  }
-  $('gear').addEventListener('click', openSettings);
-  $('setBack').addEventListener('click', closeSettings);
-
-  // ---------- units ----------
+  // ---------- units (chosen in the Settings screen: gear icon, settings.js) ----------
   function syncUnits() {
-    document.querySelectorAll('#speedUnits button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === units.speed));
-    document.querySelectorAll('#tempUnits button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === units.temp));
-    $('unitNote').textContent = Units.describe();
-    $('autoUnits').hidden = Units.isAuto();
     document.querySelectorAll('[data-u=speed]').forEach(el => { el.textContent = SPEED[units.speed].label; });
     document.querySelectorAll('[data-u=temp]').forEach(el => { el.textContent = TEMP[units.temp].label; });
   }
-  function onUnit(kind) {
-    return e => { const b = e.target.closest('button'); if (b) Units.choose(kind, b.dataset.v); };
-  }
-  $('speedUnits').addEventListener('click', onUnit('speed'));
-  $('tempUnits').addEventListener('click', onUnit('temp'));
-  $('autoUnits').addEventListener('click', () => Units.useAuto());
   Units.onChange(() => {
     units = Units.current();
     syncUnits(); renderSpot(); renderLegend(); updateReadout(); drawHeat();

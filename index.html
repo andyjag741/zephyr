@@ -13,7 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="map.css?v=202612151953">
+<link rel="stylesheet" href="map.css?v=202612152001">
+<link rel="stylesheet" href="settings.css?v=202612152001">
 </head>
 <body>
 <div id="map" aria-label="Weather map. Tap to move the crosshair."></div>
@@ -32,6 +33,9 @@
     <!-- Wind alerts: only shown inside the Zephyr Android app -->
     <button id="alerts" class="round" type="button" aria-label="Wind alerts" hidden>
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 21h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button id="settingsBtn" class="round" type="button" aria-label="Settings" aria-haspopup="dialog" data-open-settings>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
   </div>
   <div id="chips" class="chips" role="group" aria-label="Map layer">
@@ -68,9 +72,6 @@
       <h2 id="spotName">–</h2>
       <p id="spotCoords" class="coords"></p>
     </div>
-    <button id="gear" class="icon-btn" type="button" aria-label="Units" aria-haspopup="dialog" aria-controls="settings">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-    </button>
     <button id="close" class="icon-btn" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
     </button>
@@ -124,28 +125,6 @@
   </a>
 </div>
 
-<div id="settings" class="sheet settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
-  <header class="sh-head">
-    <button id="setBack" class="icon-btn" type="button" aria-label="Back to details">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
-    <h2 id="setTitle" class="sh-title">Units</h2>
-  </header>
-  <p class="set-label" id="speedLabel">Wind speed</p>
-  <div class="seg" id="speedUnits" role="group" aria-labelledby="speedLabel">
-    <button type="button" data-v="mph">mph</button>
-    <button type="button" data-v="kmh">km/h</button>
-    <button type="button" data-v="kn">kn</button>
-    <button type="button" data-v="ms">m/s</button>
-  </div>
-  <p class="set-label" id="tempLabel">Temperature</p>
-  <div class="seg" id="tempUnits" role="group" aria-labelledby="tempLabel">
-    <button type="button" data-v="f">°F</button>
-    <button type="button" data-v="c">°C</button>
-  </div>
-  <p class="unote"><span id="unitNote"></span> <button type="button" id="autoUnits" class="linkbtn" hidden>Use automatic units</button></p>
-</div>
-
 <div id="bottom" class="bottom">
 <div id="legend" class="legend">
   <div class="lg-opts">
@@ -174,10 +153,11 @@
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="units.js?v=202612151953"></script>
-<script src="data.js?v=202612151953"></script>
-<script src="places.js?v=202612151953"></script>
-<script src="nws.js?v=202612151953"></script>
-<script src="map.js?v=202612151953"></script>
+<script src="units.js?v=202612152001"></script>
+<script src="settings.js?v=202612152001"></script>
+<script src="data.js?v=202612152001"></script>
+<script src="places.js?v=202612152001"></script>
+<script src="nws.js?v=202612152001"></script>
+<script src="map.js?v=202612152001"></script>
 </body>
 </html>

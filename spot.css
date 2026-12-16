@@ -42,6 +42,8 @@ input[type=search]:focus{outline:2px solid var(--sky);outline-offset:1px}
 .btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;font:inherit;font-weight:600;color:#fff;background:var(--sky);border:0;border-radius:10px;cursor:pointer}
 :root .btn{color:light-dark(#fff,#04121f)}
 .btn:hover{filter:brightness(1.08)}
+.gear{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;color:var(--sky);background:var(--panel);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.gear:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .btn:focus-visible,.seg button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .btn[disabled]{opacity:.6;cursor:progress}
 
@@ -74,7 +76,6 @@ h2{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em;font-weight:70
 .stats .u{font-size:14px;color:var(--muted)}
 #sGust{color:var(--gust)}
 
-.units{display:flex;flex-wrap:wrap;gap:10px}
 .seg{display:inline-flex;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
 .seg button{min-width:44px;height:38px;padding:0 12px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);background:none;border:0;border-radius:7px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .15)}
@@ -109,4 +110,3 @@ h2{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em;font-weight:70
 @media (prefers-reduced-motion:reduce){.arrow{transition:none}}
 .unote{margin:6px 0 0;font-size:13px;color:var(--muted)}
 .linkbtn{min-height:32px;padding:0 2px;font:inherit;font-weight:600;color:var(--sky);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.units .unote{flex-basis:100%;margin-top:0}

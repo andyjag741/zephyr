@@ -245,20 +245,8 @@
   }
 
   // ---------- units ----------
-  function syncUnitButtons() {
-    document.querySelectorAll('#speedUnits button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.units.speed));
-    document.querySelectorAll('#tempUnits button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state.units.temp));
-    $('unitNote').textContent = Units.describe();
-    $('autoUnits').hidden = Units.isAuto();
-  }
-  $('speedUnits').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (b) Units.choose('speed', b.dataset.v);
-  });
-  $('tempUnits').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (b) Units.choose('temp', b.dataset.v);
-  });
-  $('autoUnits').addEventListener('click', () => Units.useAuto());
-  Units.onChange(() => { state.units = Units.current(); syncUnitButtons(); render(); });
+  // Chosen in the Settings screen (gear icon, settings.js).
+  Units.onChange(() => { state.units = Units.current(); render(); });
 
   // ---------- place selection ----------
   function choosePlace(p) {
@@ -373,6 +361,5 @@
   // Every 5 minutes: free if the cached forecast is under 30 minutes old, one request otherwise.
   setInterval(() => { if (!document.hidden) loadWeather(); }, 5 * 60 * 1000);
 
-  syncUnitButtons();
   loadWeather();
 }

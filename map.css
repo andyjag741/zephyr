@@ -225,15 +225,9 @@ button.nws{width:100%;font:inherit;text-align:left;cursor:pointer}
 .sheet.loading .hero,.sheet.loading .hours-wrap,.sheet.loading .tiles{opacity:.45}
 
 /* units settings: a small panel in the same place as the details sheet */
-.settings{z-index:1250;box-shadow:0 -6px 28px rgb(0 0 0 / .28)}
 .seg{display:flex;width:100%;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .seg button{flex:1;min-width:0;height:40px;padding:0 6px;font:inherit;font-size:15px;font-weight:600;color:var(--muted);background:none;border:0;border-radius:9px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0 / .18)}
-.settings .sh-head{align-items:center;gap:6px}
-.settings .sh-title{padding:0;margin:0;font-size:22px}
-.settings .icon-btn{margin:0 0 0 -8px}
-.set-label{margin:14px 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
-.settings .unote{margin-top:14px}
 
 @media (max-width:600px){
   .search{flex:1 1 auto}

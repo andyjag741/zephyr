@@ -12,7 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="spot.css?v=202612151953">
+<link rel="stylesheet" href="spot.css?v=202612152001">
+<link rel="stylesheet" href="settings.css?v=202612152001">
 </head>
 <body>
 <header class="top">
@@ -26,6 +27,9 @@
   <button id="locate" class="btn" type="button" aria-label="Use my location">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
     <span>My location</span>
+  </button>
+  <button id="settingsBtn" class="gear" type="button" aria-label="Settings" aria-haspopup="dialog" data-open-settings>
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
   </button>
 </header>
 
@@ -63,19 +67,6 @@
         <div><dt>Feels like</dt><dd><b id="sFeel">–</b> <span class="u" data-u="temp">°F</span></dd></div>
         <div><dt>Humidity</dt><dd><b id="sHum">–</b> <span class="u">%</span></dd></div>
       </dl>
-      <div class="units" role="group" aria-label="Units">
-        <div class="seg" id="speedUnits">
-          <button type="button" data-v="mph">mph</button>
-          <button type="button" data-v="kmh">km/h</button>
-          <button type="button" data-v="kn">knots</button>
-          <button type="button" data-v="ms">m/s</button>
-        </div>
-        <div class="seg" id="tempUnits">
-          <button type="button" data-v="f">°F</button>
-          <button type="button" data-v="c">°C</button>
-        </div>
-        <p class="unote"><span id="unitNote"></span> <button type="button" id="autoUnits" class="linkbtn" hidden>Use automatic units</button></p>
-      </div>
     </div>
   </section>
 
@@ -90,9 +81,10 @@
 <footer class="foot">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>, free under CC BY 4.0.</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="units.js?v=202612151953"></script>
-<script src="data.js?v=202612151953"></script>
-<script src="places.js?v=202612151953"></script>
-<script src="spot.js?v=202612151953"></script>
+<script src="units.js?v=202612152001"></script>
+<script src="settings.js?v=202612152001"></script>
+<script src="data.js?v=202612152001"></script>
+<script src="places.js?v=202612152001"></script>
+<script src="spot.js?v=202612152001"></script>
 </body>
 </html>
