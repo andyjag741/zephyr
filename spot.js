@@ -51,10 +51,6 @@
     const h = +iso.slice(11, 13);
     return (h % 12 || 12) + (h < 12 ? ' AM' : ' PM');
   };
-  const timeLabel = iso => {
-    const h = +iso.slice(11, 13), m = iso.slice(14, 16);
-    return (h % 12 || 12) + ':' + m + (h < 12 ? ' AM' : ' PM');
-  };
   // Resolve a CSS colour variable (which uses light-dark()) to an rgb() string canvas can use.
   const probe = document.createElement('span');
   probe.hidden = true;
@@ -116,9 +112,9 @@
       raf = 0;
       if (!on || heading === null) return;
       shown = shown === null ? heading : norm(shown + diff(heading, shown) * 0.25);   // smooth the needle
-      $('rose').setAttribute('transform', `rotate(${(-shown).toFixed(1)} 110 110)`);
+      $('rose').setAttribute('transform', `rotate(${(-shown).toFixed(1)} 150 150)`);
       // keep N, E, S, W upright
-      document.querySelectorAll('#rose .card').forEach(t => t.setAttribute('transform', `rotate(${shown.toFixed(1)} ${t.getAttribute('x')} ${+t.getAttribute('y') - 6})`));
+      document.querySelectorAll('#rose .card').forEach(t => t.setAttribute('transform', `rotate(${shown.toFixed(1)} ${t.getAttribute('x')} ${t.getAttribute('y')})`));
       $('facingDir').textContent = `Facing ${cardinal(shown)} · wind from ${windFrom === null ? '–' : cardinal(windFrom)}`;
       const rel = relative(shown);
       if (rel !== lastRel) { lastRel = rel; $('relWind').textContent = rel; }
@@ -184,11 +180,10 @@
   (() => {
     const g = $('ticks');
     let out = '';
-    for (let a = 0; a < 360; a += 10) {
-      if (a % 90 === 0) continue;
-      const major = a % 30 === 0, r1 = 104, r2 = major ? 92 : 97;
+    for (let a = 0; a < 360; a += 5) {
+      const major = a % 30 === 0, r1 = 119, r2 = major ? 107 : 113;
       const rad = (a - 90) * Math.PI / 180, c = Math.cos(rad), s = Math.sin(rad);
-      out += `<line class="${major ? 'major' : ''}" x1="${110 + r1 * c}" y1="${110 + r1 * s}" x2="${110 + r2 * c}" y2="${110 + r2 * s}"/>`;
+      out += `<line class="${major ? 'major' : ''}" x1="${(150 + r1 * c).toFixed(1)}" y1="${(150 + r1 * s).toFixed(1)}" x2="${(150 + r2 * c).toFixed(1)}" y2="${(150 + r2 * s).toFixed(1)}"/>`;
     }
     g.innerHTML = out;
   })();
@@ -202,6 +197,7 @@
     const from = Math.max(0, rec.hourly.time.indexOf(WeatherData.hourStart()));
     const take = arr => arr.slice(from, from + 24);
     return {
+      at: rec.at,   // when the data was fetched, for "Updated 5 min ago"
       timezone: rec.timezone,
       current: { ...rec.current, time: iso(rec.current.time) },
       hourly: {
@@ -209,6 +205,7 @@
         wind_speed_10m: take(rec.hourly.wind_speed_10m),
         wind_gusts_10m: take(rec.hourly.wind_gusts_10m),
         wind_direction_10m: take(rec.hourly.wind_direction_10m),
+        temperature_2m: take(rec.hourly.temperature_2m || []),
       },
     };
   }
@@ -235,6 +232,22 @@
     }
   }
 
+  // ---------- "Updated 5 min ago" and the sky for the hour at the place ----------
+  function renderUpdated() {
+    const d = state.data;
+    if (!d) return;
+    const min = Math.floor((Date.now() - d.at) / 60e3);
+    const ago = !d.at ? '' : min < 1 ? 'Updated just now' : min < 60 ? `Updated ${min} min ago` : `Updated ${Math.floor(min / 60)} hr ago`;
+    const p = state.place;
+    $('updated').textContent = [ago, p.detail && p.detail !== p.name ? p.detail : ''].filter(Boolean).join(' · ');
+  }
+  setInterval(() => { if (!document.hidden) renderUpdated(); }, 30e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderUpdated(); });
+  function setTimeOfDay(hour) {
+    document.documentElement.dataset.tod = hour >= 5 && hour < 10 ? 'morning' : hour >= 10 && hour < 17 ? 'day'
+      : hour >= 17 && hour < 20 ? 'evening' : 'night';
+  }
+
   // ---------- render ----------
   function render() {
     const d = state.data;
@@ -243,17 +256,28 @@
     const p = state.place;
 
     $('place').textContent = p.name;
-    $('updated').textContent = [p.detail, `Updated ${timeLabel(c.time)} local time`].filter(Boolean).join(' · ');
+    renderUpdated();
+    setTimeOfDay(+c.time.slice(11, 13));
     const bf = beaufort(c.wind_speed_10m);
     $('beaufort').textContent = `${BF_NAME[bf]} · Beaufort ${bf}`;
 
-    $('sWind').textContent = spd(c.wind_speed_10m);
+    // Stat cards (the wind speed itself is in the compass)
+    const gustOver = spd(c.wind_gusts_10m) - spd(c.wind_speed_10m);
     $('sGust').textContent = spd(c.wind_gusts_10m);
+    $('sGustSub').textContent = gustOver > 0 ? `${+gustOver.toFixed(1)} ${su} above the wind` : 'Same as the wind';
     $('sDir').textContent = cardinal(c.wind_direction_10m);
     $('sDeg').textContent = Math.round(c.wind_direction_10m) + '°';
+    $('sDirSub').textContent = `From the ${cardinal(c.wind_direction_10m)}, blowing ${cardinal((c.wind_direction_10m + 180) % 360)}`;
     $('sTemp').textContent = tmp(c.temperature_2m);
+    const temps = d.hourly.temperature_2m.filter(Number.isFinite);
+    $('sTempSub').textContent = temps.length ? `Next 24 h: ${tmp(Math.min(...temps))}–${tmp(Math.max(...temps))}${tu}` : '';
     $('sFeel').textContent = tmp(c.apparent_temperature);
+    const feelDiff = tmp(c.apparent_temperature) - tmp(c.temperature_2m);
+    $('sFeelSub').textContent = Math.abs(feelDiff) < 2 ? 'About the same as the air'
+      : feelDiff < 0 ? (c.wind_speed_10m >= 10 ? 'Colder in the wind' : 'Feels colder') : 'Feels warmer';
     $('sHum').textContent = Math.round(c.relative_humidity_2m);
+    const hum = c.relative_humidity_2m;
+    $('sHumSub').textContent = hum < 30 ? 'Dry' : hum < 60 ? 'Comfortable' : hum < 80 ? 'Humid' : 'Very humid';
     document.querySelectorAll('[data-u=speed]').forEach(el => el.textContent = su);
     document.querySelectorAll('[data-u=temp]').forEach(el => el.textContent = tu);
 
@@ -276,8 +300,10 @@
     let iMax = 0;
     h.wind_gusts_10m.forEach((g, i) => { if (g > h.wind_gusts_10m[iMax]) iMax = i; });
     const avg = h.wind_speed_10m.reduce((a, b) => a + b, 0) / h.wind_speed_10m.length;
-    $('hourSummary').textContent =
-      `Strongest gusts ${spd(h.wind_gusts_10m[iMax])} ${su} around ${hourLabel(h.time[iMax])}; average wind ${spd(avg)} ${su}.`;
+    const tomorrow = h.time[iMax].slice(0, 10) !== c.time.slice(0, 10) ? ' tomorrow' : '';
+    $('sPeak').textContent = spd(h.wind_gusts_10m[iMax]);
+    $('sPeakSub').textContent = `Around ${hourLabel(h.time[iMax])}${tomorrow}`;
+    $('hourSummary').textContent = `Average wind ${spd(avg)} ${su}. Arrows show where the wind blows.`;
 
     drawChart();
   }
