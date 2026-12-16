@@ -132,7 +132,7 @@
       }
       on = true; heading = null; shown = null; lastRel = ''; samples = []; unsureSince = sureSince = 0;
       btn.setAttribute('aria-checked', 'true');
-      $('facingMark').hidden = false;
+      $('compass').classList.add('phone-on');
       $('facing').hidden = false;
       $('relWind').textContent = ''; $('facingDir').textContent = 'Finding north…';
       // Android gives a north-based reading; iPhone adds webkitCompassHeading to the ordinary event.
@@ -155,7 +155,7 @@
       btn.setAttribute('aria-checked', 'false');
       $('rose').removeAttribute('transform');
       document.querySelectorAll('#rose .card').forEach(t => t.removeAttribute('transform'));
-      $('facingMark').hidden = true; $('facing').hidden = true; $('calTip').hidden = true;
+      $('compass').classList.remove('phone-on'); $('facing').hidden = true; $('calTip').hidden = true;
     }
     function fail(msg) {
       const m = $('phoneMsg');
