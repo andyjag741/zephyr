@@ -118,6 +118,7 @@
     limitTimer = setTimeout(() => { setStatus(''); loadGrid(); loadPoint(); }, Math.min(b.until - Date.now() + 1500, 2 ** 31 - 1));
   }
   const onFetchError = (err, what) => {
+    console.warn(`Could not load ${what}:`, err);   // shown to no one, but keeps code errors findable
     if (err instanceof Data.LimitError) showLimit();
     else setStatus(`Could not load ${what}.`, { err: true, retry: () => { setStatus(''); loadGrid(); loadPoint(); } });
   };
@@ -990,6 +991,101 @@
   }
   const humWord = h => h < 30 ? 'Dry' : h < 60 ? 'Comfortable' : h < 80 ? 'Humid' : 'Very humid';
 
+  // ---------- "What to wear": simple rules on feels-like, wind, rain chance and the next 12 hours ----------
+  // Everything is judged in °C and km/h; only the "why" line shows numbers, in the units you picked.
+  function partOfDay(d, t, t0) {
+    if (t - t0 < 3600) return 'now';
+    const h = new Date((t + d.utc_offset_seconds) * 1000).getUTCHours(), next = localDay(d, t) > localDay(d, t0);
+    if (h >= 21 || h < 5) return next && h >= 5 ? 'tomorrow night' : 'tonight';
+    const part = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+    return next ? `tomorrow ${part}` : `this ${part}`;
+  }
+  function wearAdvice(d, k) {
+    const hrs = [];
+    for (let h = k; h <= k + 12; h++) {
+      const r = h === 0 ? { ...d.current } : recAt(d, h);   // a copy: rain chance is added below
+      if (r && r.apparent_temperature != null) hrs.push(r);
+    }
+    if (!hrs.length) return null;
+    // Rain chance comes with the hourly forecast only: for "now", use this hour's.
+    const hourly = h => { const i = d.hourly.time.indexOf(base + h * 3600); return i < 0 ? null : i; };
+    hrs.forEach((r, n) => {
+      const i = hourly(k + n);
+      r.chance = i == null ? null : d.hourly.precipitation_probability?.[i];
+      if (r.precipitation == null && i != null) r.precipitation = d.hourly.precipitation?.[i];
+    });
+    const t0 = hrs[0].time, now = hrs[0];
+    const feelNow = now.apparent_temperature;
+    let lo = hrs[0], hi = hrs[0], gust = hrs[0], wet = null, maxChance = 0;
+    for (const r of hrs) {
+      if (r.apparent_temperature < lo.apparent_temperature) lo = r;
+      if (r.apparent_temperature > hi.apparent_temperature) hi = r;
+      if (r.wind_gusts_10m > gust.wind_gusts_10m) gust = r;
+      const c = r.chance ?? (r.precipitation >= 0.3 ? 60 : 0);
+      maxChance = Math.max(maxChance, c);
+      if (!wet && (r.chance != null ? r.chance >= 50 : r.precipitation >= 0.5)) wet = r;   // go by the chance when there is one
+    }
+    const maybeWet = !wet && maxChance >= 30;
+    const gusty = gust.wind_gusts_10m >= 40, breezy = Math.max(...hrs.map(r => r.wind_speed_10m)) >= 25;
+    const snowy = wet && wet.temperature_2m <= 1;
+
+    // 1. The base layer, from how it feels now.
+    const OUTFITS = [   // [feels like up to °C, what to wear, the same as "bring … for later"]
+      [-15, 'Heavy winter coat, hat, gloves and a scarf.', 'a heavy winter coat, hat, gloves and a scarf'],
+      [-3, 'Warm coat, hat and gloves.', 'a warm coat, hat and gloves'],
+      [5, 'Warm coat and a hat.', 'a warm coat and a hat'],
+      [11, 'A warm jacket or a coat.', 'a warm jacket or a coat'],
+      [16, 'A light jacket or a sweater.', 'a light jacket or a sweater'],
+      [21, 'Long sleeves or a light layer.', 'long sleeves or a light layer'],
+      [28, 'T-shirt weather.', ''],
+      [Infinity, 'Light, loose clothes, and keep water with you.', ''],
+    ];
+    const level = t => OUTFITS.findIndex(([max]) => t <= max);
+    const f = feelNow;
+    let outfit = OUTFITS[level(f)][1];
+    const jacket = f > 5 && f <= 16;   // the outfit is already a jacket: rain advice shapes it, not adds one
+    if (breezy && jacket && !wet && !maybeWet) outfit = outfit.replace(/\.$/, ', ideally windproof.');
+
+    // 2. Rain, snow and wind: what to carry, matched to the outfit (a coat, a jacket, or something lighter).
+    const coat = f <= 5, hooded = coat ? 'one with a hood' : jacket ? 'a hooded one' : 'a hooded jacket';
+    let extra = '';
+    const when = r => partOfDay(d, r.time, t0);
+    if (snowy) extra = `Snow likely ${when(wet)}, so wear waterproof boots${gusty ? ' and a hood' : ''}.`;
+    else if (wet && gusty) extra = coat ? `Rain likely ${when(wet)} and gusty, so pick a waterproof coat with a hood and skip the umbrella.`
+      : jacket ? `Rain likely ${when(wet)} and gusty, so make it a hooded, waterproof one and skip the umbrella.`
+      : `Rain likely ${when(wet)} and gusty, so wear a hooded rain jacket instead of an umbrella.`;
+    else if (wet) extra = `Rain likely ${when(wet)}, so bring an umbrella.`;
+    else if (maybeWet) extra = coat || jacket ? (gusty ? 'Gusty with a chance of rain, so make it hooded and water-resistant.' : 'A chance of rain, so make it water-resistant.')
+      : gusty ? 'A chance of rain and gusty, so a hooded jacket beats an umbrella.' : 'A chance of rain, so a light rain jacket is a good idea.';
+    else if (gust.wind_gusts_10m >= 55) extra = `Very gusty ${when(gust)}, so wear ${hooded}${coat ? ' and keep your hat snug' : ''}.`;
+    else if (gusty) extra = `Gusty ${when(gust)}, so ${hooded} is a good idea.`;
+
+    // 3. How it changes over the next 12 hours.
+    let change = '';
+    if (feelNow - lo.apparent_temperature >= 6) {
+      const later = OUTFITS[level(lo.apparent_temperature)][2];
+      change = level(lo.apparent_temperature) < level(f) - 1 && later
+        ? `It turns cold ${partOfDay(d, lo.time, t0)}, so you'll want ${later} later.`
+        : `It turns colder ${partOfDay(d, lo.time, t0)}, so take an extra layer.`;
+    }
+    else if (hi.apparent_temperature - feelNow >= 6) change = `It warms up ${partOfDay(d, hi.time, t0)}, so dress in layers.`;
+
+    const text = [outfit, extra, change].filter(Boolean).join(' ');
+    const tl = TEMP[units.temp].label, su = SPEED[units.speed].label;
+    const feel = tmp(lo.apparent_temperature) === tmp(hi.apparent_temperature) ? `${tmp(feelNow)}${tl}`
+      : `${tmp(lo.apparent_temperature)}–${tmp(hi.apparent_temperature)}${tl}`;
+    const why = [`Feels like ${feel}`, `gusts to ${spd(gust.wind_gusts_10m)} ${su}`,
+      maxChance > 0 ? `${snowy ? 'snow' : 'rain'} chance up to ${Math.round(maxChance)}%` : `no ${lo.temperature_2m <= 1 ? 'snow' : 'rain'} expected`].join(' · ') + ' over the next 12 hours';
+    return { text, why };
+  }
+  function renderWear(d, k) {
+    const w = wearAdvice(d, k);
+    $('wear').hidden = !w;
+    if (!w) return;
+    $('wearText').textContent = w.text;
+    $('wearWhy').textContent = w.why;
+  }
+
   // One button per hour, now to +12h: time, direction arrow, speed, gust and a bar in the map's speed colour.
   function renderHours(d, k) {
     const ol = $('hours'), su = SPEED[units.speed].label;
@@ -1084,6 +1180,7 @@
     $('spotArrow').setAttribute('aria-label', `Compass: wind from the ${DIR_WORD[cardinal(vals.wind_direction_10m)]}, blowing toward ${cardinal(target)}`);
     renderHours(d, k);
     revealHour();
+    renderWear(d, k);
     if (shownAlerts.length) renderAlerts();   // end times in the spot's time zone
   }
 

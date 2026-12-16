@@ -221,6 +221,12 @@ button.nws{width:100%;font:inherit;text-align:left;cursor:pointer}
 .h-bar{width:24px;height:4px;border-radius:2px}
 
 /* compact stat tiles */
+.wear{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;margin:12px 0 0;padding:12px 14px;background:var(--panel);border-radius:16px}
+.wear[hidden]{display:none}
+.wear-ic{margin-top:1px;color:var(--sky,#1565c0)}
+.wear h3{margin:0;font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.wear p{margin:2px 0 0;font-size:15px;line-height:1.4;color:var(--ink)}
+.wear .wear-why{margin-top:4px;font-size:12.5px;color:var(--muted)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 2px}
 .tile{padding:10px 11px 9px;background:var(--panel);border-radius:14px}
 .tile dt{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

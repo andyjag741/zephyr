@@ -76,7 +76,8 @@ window.WeatherData = (() => {
   }
   function cachedSpot(lat, lon) {
     const r = ls.get(spotKey(lat, lon));
-    return r && Date.now() - r.at <= TTL ? r : null;
+    // older records without rain chance (for "What to wear") are fetched again
+    return r && Date.now() - r.at <= TTL && r.hourly && r.hourly.precipitation_probability ? r : null;
   }
   async function spot(lat, lon) {
     const k = spotKey(lat, lon), hit = cachedSpot(lat, lon);
@@ -84,9 +85,9 @@ window.WeatherData = (() => {
     if (pendingSpots.has(k)) return pendingSpots.get(k);
     const p = (async () => {
       const d = await request(new URLSearchParams({
-        latitude: lat.toFixed(3), longitude: wrapLon(lon).toFixed(3), current: SPOT_VARS, hourly: SPOT_VARS,
+        latitude: lat.toFixed(3), longitude: wrapLon(lon).toFixed(3), current: SPOT_VARS, hourly: SPOT_VARS + ',precipitation_probability',
         forecast_hours: SPOT_HOURS, timezone: 'auto', timeformat: 'unixtime', wind_speed_unit: 'kmh', temperature_unit: 'celsius',
-      }));   // 12 variables: Open-Meteo counts this as 1.2 calls
+      }));   // 15 variables: Open-Meteo counts this as 1.5 calls
       const rec = { at: Date.now(), lat, lon, timezone: d.timezone, utc_offset_seconds: d.utc_offset_seconds, current: d.current, hourly: d.hourly };
       if (!ls.set(k, rec)) { pruneSpots(); ls.set(k, rec); }
       return rec;
