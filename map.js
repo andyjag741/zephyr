@@ -882,6 +882,9 @@
   const localHour = (d, t, opts) => new Date((t + d.utc_offset_seconds) * 1000).toLocaleString([], { ...opts, timeZone: 'UTC' });
 
   // e.g. "Moderate breeze from the south, gusting to 38 mph. Easing to 9 mph by 4 AM."
+  // " tomorrow" when a time is on the next calendar day at the spot (the spot's own time zone).
+  const localDay = (d, t) => Math.floor((t + d.utc_offset_seconds) / 86400);
+  const dayWord = (d, t) => localDay(d, t) === localDay(d, Date.now() / 1000) + 1 ? ' tomorrow' : '';
   function summaryText(d, k, vals) {
     const su = SPEED[units.speed].label, now = spd(vals.wind_speed_10m), g = spd(vals.wind_gusts_10m);
     let s = `${BF_NAME[beaufort(vals.wind_speed_10m)]} from the ${DIR_WORD[cardinal(vals.wind_direction_10m)]}`;
@@ -895,7 +898,7 @@
       if (!peak || Math.abs(diff) > Math.abs(peak.diff)) peak = { diff, r };
     }
     if (peak && Math.abs(peak.diff) >= Math.max(6, vals.wind_speed_10m * 0.3)) {
-      s += ` ${peak.diff > 0 ? 'Picking up' : 'Easing'} to ${spd(peak.r.wind_speed_10m)} ${su} by ${localHour(d, peak.r.time, { hour: 'numeric' })}.`;
+      s += ` ${peak.diff > 0 ? 'Picking up' : 'Easing'} to ${spd(peak.r.wind_speed_10m)} ${su} by ${localHour(d, peak.r.time, { hour: 'numeric' })}${dayWord(d, peak.r.time)}.`;
     } else if (k < MAX_HOUR) {
       s += ' Steady for the next few hours.';
     }

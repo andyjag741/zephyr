@@ -13,8 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="map.css?v=202612152017">
-<link rel="stylesheet" href="settings.css?v=202612152017">
+<link rel="stylesheet" href="map.css?v=202612152033">
+<link rel="stylesheet" href="settings.css?v=202612152033">
 </head>
 <body>
 <div id="map" aria-label="Weather map. Tap to move the crosshair."></div>
@@ -79,7 +79,8 @@
   <p id="spotSummary" class="summary"></p>
   <p id="spotMeta" class="when-line"></p>
 
-  <section class="hero" aria-label="Wind">
+  <!-- the whole card opens the 24-hour chart and compass page -->
+  <a id="spotLink" class="hero" href="spot.html">
     <div class="hero-main">
       <p class="speed"><b id="spotWind">–</b><span class="u" data-u="speed">mph</span></p>
       <p id="spotBf" class="bf"></p>
@@ -92,7 +93,9 @@
       <circle cx="50" cy="50" r="27" class="c-inner"/>
       <g id="spotNeedle"><path d="M50 26 L58.5 45 L53 43 L53 72 L47 72 L47 43 L41.5 45 Z"/></g>
     </svg>
-  </section>
+    <span class="hero-go" aria-hidden="true">›</span>
+    <span class="sr">Open the 24-hour chart and compass</span>
+  </a>
 
   <div class="hours-wrap">
     <ol id="hours" class="hours" aria-label="Next 12 hours. Tap an hour to show it on the map."></ol>
@@ -104,7 +107,6 @@
     <div class="tile"><dt>From</dt><dd><b id="spotDir">–</b></dd><dd class="sub" id="spotDeg"></dd></div>
   </dl>
 
-  <a id="spotLink" class="more" href="spot.html">24-hour chart and compass <span aria-hidden="true">→</span></a>
 </aside>
 
 <div id="alertSheet" class="sheet alert-sheet" role="dialog" aria-modal="true" aria-labelledby="alTitle" hidden>
@@ -153,11 +155,11 @@
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script src="units.js?v=202612152017"></script>
-<script src="settings.js?v=202612152017"></script>
-<script src="data.js?v=202612152017"></script>
-<script src="places.js?v=202612152017"></script>
-<script src="nws.js?v=202612152017"></script>
-<script src="map.js?v=202612152017"></script>
+<script src="units.js?v=202612152033"></script>
+<script src="settings.js?v=202612152033"></script>
+<script src="data.js?v=202612152033"></script>
+<script src="places.js?v=202612152033"></script>
+<script src="nws.js?v=202612152033"></script>
+<script src="map.js?v=202612152033"></script>
 </body>
 </html>

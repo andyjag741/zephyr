@@ -182,7 +182,13 @@ button.nws{width:100%;font:inherit;text-align:left;cursor:pointer}
 .when-line.fc{color:var(--sky);font-weight:600}
 
 /* hero: big speed, Beaufort name and gusts on the left, compass on the right */
-.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:12px 0 0;padding:14px 14px 14px 16px;background:var(--panel);border-radius:18px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;margin:12px 0 0;padding:14px 8px 14px 16px;color:inherit;text-decoration:none;background:var(--panel);border-radius:18px;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .1s}
+/* tappable: opens the 24-hour chart and compass page */
+.hero:hover{background:color-mix(in srgb,var(--sky) 7%,var(--panel))}
+.hero:active{transform:scale(.985)}
+.hero:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.hero-go{margin-left:-4px;font-size:30px;line-height:1;font-weight:400;color:var(--muted);opacity:.75}
+@media (prefers-reduced-motion:reduce){.hero{transition:none}.hero:active{transform:none}}
 .hero p{margin:0}
 .speed{white-space:nowrap;line-height:1}
 .speed b{font-size:60px;line-height:.9;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
