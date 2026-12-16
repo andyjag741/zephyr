@@ -40,7 +40,22 @@
   const TEMP_MIN = TEMP_STOPS[0][0], TEMP_MAX = TEMP_STOPS[TEMP_STOPS.length - 1][0];
   // Legend labels at the anchors: the same real temperatures in either unit.
   const TEMP_LABELS = { f: [0, 20, 32, 50, 65, 80, 95], c: [-18, -7, 0, 10, 18, 27, 35] };
-  const LAYERS = ['wind', 'temp'];  // rain joins in a later stage; gusts is a mode of the wind layer
+  // Rain colours, fixed to real amounts (mm in the hour; snow counts as its melted water).
+  // Below the first stop it is clear, so dry land shows through; colours blend on a log scale.
+  const RAIN_STOPS = [
+    [0.1, '#8fd8f2'],   // a trace: pale sky blue
+    [0.5, '#3fa9ec'],   // light rain: blue
+    [1, '#2b74d8'],     // steady rain: deep blue
+    [2.5, '#2fb36a'],   // moderate: green
+    [5, '#e6d02a'],     // heavy: yellow
+    [10, '#f2861e'],    // very heavy: orange
+    [25, '#d3271f'],    // downpour: red
+    [50, '#b0249c'],    // extreme: magenta
+  ];
+  const RAIN_MIN = 0.1, RAIN_MAX = 50;
+  const RAIN_LABELS = { in: [0.01, 0.1, 0.5, 1], mm: [0.1, 1, 5, 25] };   // where the legend marks fall
+  const LAYERS = ['wind', 'temp', 'rain'];  // gusts is a mode of the wind layer
+  const overlayLayer = () => layer === 'temp' || layer === 'rain';   // a colour map, with wind only on request
   const HOUR_MS = 1200;                      // playback speed: one forecast hour per 1.2 s
   const SETTLE_MS = 500;                     // wait this long after panning/zooming stops before fetching
   const MAX_HOUR = 12;
@@ -58,6 +73,13 @@
 
   const spd = v => { const u = SPEED[units.speed]; return +u.f(v).toFixed(u.dp || 0); };
   const tmp = v => Math.round(TEMP[units.temp].f(v));
+  // Rain in inches where temperatures are in °F, else millimetres.
+  const rainIn = () => units.temp === 'f';
+  const rainUnit = () => (rainIn() ? 'in/h' : 'mm/h');
+  const rainText = mm => {
+    if (rainIn()) { const v = mm / 25.4; return v < 0.01 ? '<0.01' : v.toFixed(2); }
+    return mm < 10 ? mm.toFixed(1) : String(Math.round(mm));
+  };
   const cardinal = deg => POINTS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
   const beaufort = kmh => { const i = BF_MAX.findIndex(m => kmh < m); return i === -1 ? 12 : i; };
   const wrapLon = lon => ((lon + 540) % 360) - 180;
@@ -268,7 +290,7 @@
     if (!c) return null;
     const h0 = Math.min(Math.floor(t), MAX_HOUR), h1 = Math.min(h0 + 1, MAX_HOUR), dt = t - h0;
     const lerp = key => bil(c, key, h0) * (1 - dt) + bil(c, key, h1) * dt;
-    const r = { u: lerp('u'), v: lerp('v'), gust: lerp('g'), temp: lerp('c') };
+    const r = { u: lerp('u'), v: lerp('v'), gust: lerp('g'), temp: lerp('c'), rain: lerp('p') };
     return Number.isNaN(r.u) || Number.isNaN(r.v) ? null : r;
   }
 
@@ -307,17 +329,21 @@
   // so a frame left in the paused canvas source can never show through on Wind or Gusts.
   // The particle layer is on for Wind and Gusts, and on Temp only with "Show wind".
   function syncMapLayers() {
-    const heatOn = layer === 'temp', windOn = layer !== 'temp' || tempWind;
-    if (map.getLayer('temp')) map.setLayoutProperty('temp', 'visibility', heatOn ? 'visible' : 'none');
+    const heatOn = overlayLayer(), windOn = !heatOn || tempWind;
+    if (map.getLayer('temp')) {
+      map.setLayoutProperty('temp', 'visibility', heatOn ? 'visible' : 'none');
+      // Rain is mostly clear, so its colours can be stronger than the all-over temperature map.
+      map.setPaintProperty('temp', 'raster-opacity', layer === 'rain' ? 0.9 : darkQuery.matches ? 0.72 : 0.78);
+    }
     if (map.getLayer('wind')) map.setLayoutProperty('wind', 'visibility', windOn ? 'visible' : 'none');
     const src = map.getSource('temp');
     if (src) heatOn ? src.play() : src.pause();   // only re-upload the heat canvas while it is shown
-    if (map.getLayer('temp')) fadeRoads(heatOn);
+    if (map.getLayer('temp')) fadeRoads(layer === 'temp');
   }
   const CELL = 8, MAX_AGE = 90, SPEED_PX = 0.035;   // px per frame per km/h
   let W = 0, H = 0, F = null, fCols = 0, fRows = 0, parts = [], raf = 0, running = false, moving = false, frames = 0;
   let hour = 0;   // fractional forecast hour on screen, 0 = now
-  let tempWind = false;   // "Show wind" on the Temp layer: off each time you enter Temp
+  let tempWind = false;   // "Show wind" on the Temp and Rain layers: off each time you enter one
 
   function sizeCanvas() {
     const s = containerSize(), dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -334,14 +360,14 @@
     fCols = Math.ceil(W / CELL) + 1; fRows = Math.ceil(H / CELL) + 1;
     const n = fCols * fRows, nh = MAX_HOUR + 1, memo = new Map();
     const mk = () => Array.from({ length: nh }, () => new Float32Array(n).fill(NaN));
-    F = { U: mk(), V: mk(), G: mk(), T: mk() };
+    F = { U: mk(), V: mk(), G: mk(), T: mk(), P: mk() };
     let any = false;
     for (let y = 0; y < fRows; y++) {
       for (let x = 0; x < fCols; x++) {
         const ll = map.unproject([x * CELL, y * CELL]), c = corners(ll.lat, ll.lng, memo), k = y * fCols + x;
         if (!c) continue;
         any = true;
-        for (let h = 0; h < nh; h++) { F.U[h][k] = bil(c, 'u', h); F.V[h][k] = bil(c, 'v', h); F.G[h][k] = bil(c, 'g', h); F.T[h][k] = bil(c, 'c', h); }
+        for (let h = 0; h < nh; h++) { F.U[h][k] = bil(c, 'u', h); F.V[h][k] = bil(c, 'v', h); F.G[h][k] = bil(c, 'g', h); F.T[h][k] = bil(c, 'c', h); F.P[h][k] = bil(c, 'p', h); }
       }
     }
     if (!any) F = null;
@@ -362,14 +388,42 @@
     }
     return out;
   })();
+  // Rain: an RGBA lookup on a log scale, from clear at a trace to solid by light rain.
+  const RAIN_LOG0 = Math.log10(RAIN_MIN / 2), RAIN_LOG1 = Math.log10(RAIN_MAX), RAIN_STEP = 0.01;
+  const RAIN_LUT = (() => {
+    const n = Math.round((RAIN_LOG1 - RAIN_LOG0) / RAIN_STEP) + 1, out = new Uint8ClampedArray(n * 4);
+    const stops = RAIN_STOPS.map(([mm, hex]) => [Math.log10(mm), hexRGB(hex)]);
+    for (let i = 0; i < n; i++) {
+      const l = RAIN_LOG0 + i * RAIN_STEP;
+      let j = 0;
+      while (j < stops.length - 2 && l > stops[j + 1][0]) j++;
+      const [l0, a] = stops[j], [l1, b] = stops[j + 1], f = Math.max(0, Math.min(1, (l - l0) / (l1 - l0)));
+      for (let m = 0; m < 3; m++) out[i * 4 + m] = a[m] + (b[m] - a[m]) * f;
+      // Fade in by the amount itself (not its log): rain blends from one grid point to the next in
+      // straight lines, so this spreads the fade across the edge of a shower instead of a hard rim.
+      const mm = Math.pow(10, l);
+      out[i * 4 + 3] = Math.round(255 * Math.pow(Math.min(1, mm / 0.8), 0.65));
+    }
+    return out;
+  })();
+  function drawRain(h0, h1, dt, px) {
+    const P0 = F.P[h0], P1 = F.P[h1], n = RAIN_LUT.length / 4 - 1;
+    for (let k = 0; k < P0.length; k++) {
+      const p = P0[k] * (1 - dt) + P1[k] * dt;
+      if (!(p >= RAIN_MIN / 2)) continue;   // dry, or no data: leave it clear
+      const i = Math.max(0, Math.min(n, Math.round((Math.log10(p) - RAIN_LOG0) / RAIN_STEP))) * 4;
+      px[k * 4] = RAIN_LUT[i]; px[k * 4 + 1] = RAIN_LUT[i + 1]; px[k * 4 + 2] = RAIN_LUT[i + 2]; px[k * 4 + 3] = RAIN_LUT[i + 3];
+    }
+  }
   function drawHeat() {
     hctx.clearRect(0, 0, W, H);
-    if (layer !== 'temp' || !F) return;
+    if (!overlayLayer() || !F) return;
     const h0 = Math.min(Math.floor(hour), MAX_HOUR), h1 = Math.min(h0 + 1, MAX_HOUR), dt = hour - h0;
     const T0 = F.T[h0], T1 = F.T[h1];
     if (cells.width !== fCols || cells.height !== fRows) { cells.width = fCols; cells.height = fRows; }
     const img = cctx.createImageData(fCols, fRows), px = img.data;
-    for (let k = 0; k < T0.length; k++) {
+    if (layer === 'rain') drawRain(h0, h1, dt, px);
+    else for (let k = 0; k < T0.length; k++) {
       const t = T0[k] * (1 - dt) + T1[k] * dt;
       if (Number.isNaN(t)) continue;   // no data here: leave it clear
       const li = Math.round((Math.max(TEMP_MIN, Math.min(TEMP_MAX, t)) - TEMP_MIN) / LUT_STEP) * 3;
@@ -379,7 +433,14 @@
     // Cell (x, y) is the value at screen point (x * CELL, y * CELL), so centre each scaled pixel there.
     hctx.imageSmoothingEnabled = true;
     hctx.imageSmoothingQuality = 'high';
+    if (layer === 'rain') {
+      // Showers are often one grid point wide, and straight-line blending between points draws them as
+      // boxes. Blurring by about a third of the point spacing rounds them off (ignored where unsupported).
+      const c = map.getCenter(), a = map.project([c.lng, c.lat]), e = map.project([c.lng + step, c.lat]);
+      hctx.filter = `blur(${Math.max(4, Math.min(48, Math.abs(e.x - a.x) * 0.3)).toFixed(0)}px)`;
+    }
     hctx.drawImage(cells, -CELL / 2, -CELL / 2, fCols * CELL, fRows * CELL);
+    hctx.filter = 'none';
   }
 
   function spawn(p) {
@@ -393,7 +454,7 @@
     if (!running || !F) return;
     const h0 = Math.min(Math.floor(hour), MAX_HOUR), h1 = Math.min(h0 + 1, MAX_HOUR), dt = hour - h0;
     const U0 = F.U[h0], U1 = F.U[h1], V0 = F.V[h0], V1 = F.V[h1], G0 = F.G[h0], G1 = F.G[h1];
-    const byGust = isGusts(), overlay = layer === 'temp';
+    const byGust = isGusts(), overlay = overlayLayer();
     ctx.globalCompositeOperation = 'destination-in';
     ctx.fillStyle = 'rgba(0,0,0,0.92)';
     ctx.fillRect(0, 0, W, H);
@@ -430,7 +491,7 @@
   }
 
   function start() {
-    if (!F || (layer === 'temp' && !tempWind)) return;   // Temp shows particles only with "Show wind"
+    if (!F || (overlayLayer() && !tempWind)) return;   // Temp and Rain show particles only with "Show wind"
     running = true; frames = 0;
     if (!raf) raf = requestAnimationFrame(frame);
   }
@@ -488,6 +549,12 @@
       const fromU = units.temp === 'f' ? v => (v - 32) * 5 / 9 : v => v;
       TEMP_LABELS[units.temp].forEach(v => mark(String(v), pos(fromU(v))));
       unit = TEMP[units.temp].label; name = 'Temperature';
+    } else if (layer === 'rain') {   // log scale, the same colours as the map; marks in in/h or mm/h
+      const lg = Math.log10, pos = mm => (lg(mm) - lg(RAIN_MIN)) / (lg(RAIN_MAX) - lg(RAIN_MIN)) * 100;
+      $('lgBar').style.background = `linear-gradient(to right, ${RAIN_STOPS.map(([mm, hex]) => `${hex} ${pos(mm).toFixed(1)}%`).join(', ')})`;
+      const inch = rainIn();
+      RAIN_LABELS[inch ? 'in' : 'mm'].forEach(v => mark(String(v), pos(inch ? v * 25.4 : v)));
+      unit = rainUnit(); name = 'Rain';
     } else {   // wind and gusts: one even band per particle colour, values where each band starts
       const w = 100 / RAMP.length;
       $('lgBar').style.background = `linear-gradient(to right, ${RAMP.map((_, i) => `${rampColor(i)} ${(i * w).toFixed(1)}% ${((i + 1) * w).toFixed(1)}%`).join(', ')})`;
@@ -503,7 +570,7 @@
     layerSet = true;
     layer = l;
     store.set('layer', l);
-    if (l === 'temp' && entering) tempWind = false;   // "Show wind" starts off every time you open Temp
+    if (l !== 'wind' && entering) tempWind = false;   // "Show wind" starts off every time you open Temp or Rain
     // Clean up the previous layer completely: clear the particle trails and the heat canvas.
     stop();
     hctx.clearRect(0, 0, W, H);
@@ -511,6 +578,7 @@
       if (b.getAttribute('aria-disabled') !== 'true') b.setAttribute('aria-pressed', b.dataset.l === l);
     });
     document.body.classList.toggle('temp', l === 'temp');
+    document.body.classList.toggle('rain', l === 'rain');
     syncWindMode();
     syncTempWind();
     renderLegend();
@@ -540,7 +608,7 @@
   });
   function syncTempWind() {
     const b = $('tempWind');
-    b.hidden = layer !== 'temp';
+    b.hidden = !overlayLayer();
     b.setAttribute('aria-checked', tempWind);
   }
   $('tempWind').addEventListener('click', () => {
@@ -586,7 +654,9 @@
     if (!a || a.wind_speed_10m == null) return null;
     const [ua, va] = toUV(a.wind_speed_10m, a.wind_direction_10m), [ub, vb] = toUV(b.wind_speed_10m, b.wind_direction_10m);
     return { u: ua * (1 - dt) + ub * dt, v: va * (1 - dt) + vb * dt, gust: a.wind_gusts_10m * (1 - dt) + b.wind_gusts_10m * dt,
-      temp: a.temperature_2m * (1 - dt) + b.temperature_2m * dt };
+      temp: a.temperature_2m * (1 - dt) + b.temperature_2m * dt,
+      // hour 0 uses the current 15-minute rate; older cached spots have no rain (NaN: the grid fills in)
+      rain: a.precipitation == null || b.precipitation == null ? NaN : a.precipitation * (1 - dt) + b.precipitation * dt };
   }
 
   // ---------- crosshair & readout ----------
@@ -605,6 +675,20 @@
       return;
     }
     const approx = exact ? '' : '≈';
+    if (layer === 'rain') {
+      let mm = exact && !Number.isNaN(exact.rain) ? exact.rain : null, ap = approx;
+      if (mm == null) { const g = sampleAt(c.lat, c.lng, hour); mm = g ? g.rain : NaN; ap = '≈'; }
+      const ok = !Number.isNaN(mm), dry = ok && mm < RAIN_MIN;
+      arrow.toggleAttribute('hidden', true);
+      $('roLabel').textContent = ok && !dry ? ap : '';
+      $('roVal').textContent = !ok ? '–' : dry ? 'Dry' : rainText(mm);
+      $('roUnit').textContent = ok && !dry ? rainUnit() : '';
+      $('roDir').textContent = '';
+      $('readout').setAttribute('aria-label', !ok ? 'No rain data here yet. Show details.'
+        : dry ? 'No rain here. Show details.'
+        : `Rain ${ap ? 'about ' : ''}${rainText(mm)} ${rainIn() ? 'inches' : 'millimetres'} an hour. Show details.`);
+      return;
+    }
     if (layer === 'temp') {
       const ok = !Number.isNaN(s.temp);
       arrow.toggleAttribute("hidden", true);

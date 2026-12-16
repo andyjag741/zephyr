@@ -6,7 +6,7 @@
 window.WeatherData = (() => {
   const API = 'https://api.open-meteo.com/v1/forecast';
   const TTL = 30 * 60 * 1000;
-  const SPOT_VARS = 'temperature_2m,relative_humidity_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
+  const SPOT_VARS = 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m';
   // Wind, temperature and rain all come in this one request: up to 10 variables count as 1 call per location.
   const GRID_VARS = 'wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,precipitation';
   const GRID_HOURS = 14;      // 13 shown + 1 spare, so a 30-minute-old record still covers the next 12 hours
